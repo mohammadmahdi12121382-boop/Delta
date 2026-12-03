@@ -1,29 +1,43 @@
 'use strict';
-/* قهرمان‌ها: هر کدام سلاح و مهارت ویژهٔ خودش را دارد */
+/* قهرمان‌ها: هر کدام سلاح، لگد، مهارت ویژه و ویژگی خودش را دارد.
+   recoil = سرعت پرتاب به عقب با هر شلیک، kick = عقب‌رفتن تصویر سلاح */
 const HEROES = {
-  raad: { name: 'رعد', gun: 'مسلسل', rate: 0.11, special: 'grenade', ammo: 3, speed: 105 },
-  kooh: { name: 'کوه', gun: 'ساچمه‌ای', rate: 0.5, special: 'dynamite', ammo: 3, speed: 95 },
-  shoale: { name: 'شعله', gun: 'شعله‌افکن', rate: 0.045, special: 'grenade', ammo: 4, speed: 112 },
-  tir: { name: 'تیر', gun: 'راکت‌انداز', rate: 0.65, special: 'airstrike', ammo: 2, speed: 100 },
+  raad:   { name: 'رعد',  gun: 'مسلسل',       trait: 'دونده‌ترین',            sp: 'نارنجک',       rate: 0.1,   special: 'grenade',   ammo: 3, speed: 118, recoil: 26,  kick: 3, shake: 1.2 },
+  kooh:   { name: 'کوه',  gun: 'ساچمه‌ای',     trait: 'مشتش سنگ را می‌شکند',   sp: 'دینامیت',      rate: 0.55,  special: 'dynamite',  ammo: 3, speed: 92,  recoil: 170, kick: 7, shake: 4 },
+  shoale: { name: 'شعله', gun: 'شعله‌افکن',    trait: 'با نگه‌داشتن پرش معلق می‌ماند', sp: 'بمب آتش‌زا', rate: 0.04, special: 'firebomb', ammo: 3, speed: 108, recoil: 5, kick: 1, shake: 0.4 },
+  tir:    { name: 'تیر',  gun: 'بازوکا',       trait: 'لگد شدید',              sp: 'حملهٔ هوایی',  rate: 0.8,   special: 'airstrike', ammo: 2, speed: 96,  recoil: 230, kick: 9, shake: 4 },
+  sayeh:  { name: 'سایه', gun: 'شمشیر',        trait: 'پرش دوتایی و برگرداندن گلوله', sp: 'یورش', rate: 0.24,  special: 'dash',      ammo: 4, speed: 125, recoil: 0,   kick: 0, shake: 0.5 },
+  oghab:  { name: 'عقاب', gun: 'تک‌تیر',       trait: 'تیرش از چند نفر رد می‌شود', sp: 'نارنجک',   rate: 0.75,  special: 'grenade',   ammo: 3, speed: 102, recoil: 140, kick: 8, shake: 3 },
+};
+
+const poseOf = (b, anim, climbing, wall, landT) => {
+  if (climbing) return 'climb' + ((anim | 0) % 2);
+  if (wall) return 'wall';
+  if (!b.onGround) return b.vy < 0 ? 'jump' : 'fall';
+  if (landT > 0) return 'land';
+  if (Math.abs(b.vx) > 8) return 'run' + ((anim | 0) % 4);
+  return 'idle' + ((performance.now() / 420 | 0) % 2);
 };
 
 class Player extends Body {
   constructor(x, floor, hero) {
-    super(x - 5, floor - 17, 10, 17);
-    this.dir = 1; this.cool = 0; this.knifeT = 0; this.anim = 0; this.coyote = 0; this.buffer = 0;
-    this.climbing = false; this.wall = 0; this.invul = 1.6; this.kick = 0;
+    super(x - 5.5, floor - 20, 11, 20);
+    Object.assign(this, { dir: 1, cool: 0, knifeT: 0, slashT: 0, anim: 0, coyote: 0, buffer: 0, climbing: false, wall: 0, invul: 1.6,
+      kick: 0, push: 0, landT: 0, spin: 0, jumps: 0, dashT: 0, flip: 0 });
     this.setHero(hero);
   }
   setHero(h) { this.hero = h; this.ammo = HEROES[h].ammo; }
-  hurt(game) { if (!this.dead && this.invul <= 0) this.die(game); }
+  hurt(game) { if (!this.dead && this.invul <= 0 && this.dashT <= 0) this.die(game); }
   die(game) {
     if (this.dead) return;
-    this.dead = true; game.gore(this.cx, this.cy, 0); Sound.play('die'); game.playerDied();
+    this.dead = true; game.corpse(this, this.hero, -this.dir); game.gore(this.cx, this.cy, 0); Sound.play('die'); game.playerDied();
   }
   update(dt, game) {
     if (this.dead) return;
     const I = Input.state, P = Input.pressed, w = game.world, H = HEROES[this.hero];
-    this.invul -= dt; this.cool -= dt; this.knifeT -= dt; this.kick = Math.max(0, this.kick - dt * 20);
+    for (const k of ['invul', 'cool', 'knifeT', 'slashT', 'landT', 'dashT', 'flip']) this[k] -= dt;
+    this.kick = Math.max(0, this.kick - dt * 40);
+    this.push *= Math.max(0, 1 - dt * 9);
     const move = (I.right ? 1 : 0) - (I.left ? 1 : 0);
     if (move) this.dir = move;
 
@@ -32,11 +46,10 @@ class Player extends Body {
     if ((I.up && onLadder) || (I.down && ladderBelow)) this.climbing = true;
     if (!onLadder && !ladderBelow) this.climbing = false;
 
-    this.vx = move * H.speed;
-    if (this.onGround) this.coyote = 0.09; else this.coyote -= dt;
+    this.vx = move * H.speed + this.push;
+    if (this.onGround) { this.coyote = 0.09; this.jumps = 0; } else this.coyote -= dt;
     if (P.jump) this.buffer = 0.12; else this.buffer -= dt;
 
-    // چسبیدن و بالا رفتن از دیوار
     this.wall = 0;
     if (!this.onGround && !this.climbing && move && w.rectSolid(this.x + move, this.y + 2, this.w, this.h - 6)) this.wall = move;
 
@@ -47,83 +60,136 @@ class Player extends Body {
     } else {
       this.fall(dt);
       if (this.wall) {
-        if (I.jump || I.up) this.vy = -92;
+        if (I.jump || I.up) this.vy = -96;
         else this.vy = Math.min(this.vy, 45);
+        if (Math.random() < 0.15) game.dust(this.cx + this.wall * 6, this.y + this.h, 1);
       } else if (this.buffer > 0 && this.coyote > 0) {
-        this.vy = -300; this.coyote = 0; this.buffer = 0; Sound.play('jump');
+        this.vy = -300; this.coyote = 0; this.buffer = 0; this.jumps = 1; Sound.play('jump'); game.dust(this.cx, this.y + this.h, 5);
+      } else if (P.jump && this.hero === 'sayeh' && this.jumps < 2) {
+        this.vy = -270; this.jumps = 2; this.flip = 0.35; this.buffer = 0; Sound.play('jump'); game.dust(this.cx, this.y + this.h, 5);
       }
       if (!I.jump && this.vy < -120 && !this.wall) this.vy = -120;
+      if (this.hero === 'shoale' && I.jump && this.vy > 35 && !this.onGround) {
+        this.vy = 35; game.particle(this.cx - this.dir * 8, this.y + 17, rand(-12, 12), rand(60, 120), pick(['#ffd24a', '#ff7a1e']), 0.18, 3, 0);
+      }
     }
-    const wasClimbing = this.climbing;
+    if (this.dashT > 0) {
+      this.vx = this.dir * 380; this.vy = 0;
+      this.slash(game, 6); game.particle(this.cx - this.dir * 8, this.cy + rand(-8, 8), 0, 0, '#17b3a4', 0.2, 4, 0);
+    }
+    const wasAir = !this.onGround, fallV = this.vy, wasClimbing = this.climbing;
     this.move(w, dt);
+    if (wasAir && this.onGround && fallV > 190) { this.landT = 0.1; game.dust(this.cx, this.y + this.h, 7); if (fallV > 330) game.shake(2); }
     if (wasClimbing && this.onGround && I.down && !ladderBelow) this.climbing = false;
-    this.anim += Math.abs(this.vx) * dt * 0.09 + (this.climbing ? Math.abs(this.vy) * dt * 0.08 : 0);
+    this.anim += (this.climbing ? Math.abs(this.vy) * 0.07 : Math.abs(this.vx) * 0.085) * dt;
 
     if (I.fire && this.cool <= 0) this.shoot(game, H);
     if (P.special) this.useSpecial(game, H);
     if (P.knife && this.knifeT <= 0) this.knife(game);
 
-    // لبهٔ چپ مرحله و سقوط
     this.x = clamp(this.x, 0, w.w * D.TILE - this.w);
-    if (this.y > w.h * D.TILE + 20) { this.invul = 0; this.die(game); }
+    if (this.y > w.h * D.TILE + 20) { this.invul = 0; this.dashT = 0; this.die(game); }
   }
+
   shoot(game, H) {
-    this.cool = H.rate; this.kick = 2;
-    const d = this.dir, x = this.cx + d * 11, y = this.y + 9;
-    if (!game.world.solidAt(this.cx + d * 6, y)) game.muzzle(x + d * 3, y);
+    this.cool = H.rate; this.kick = H.kick;
+    const d = this.dir, y = this.y + 11, x = this.cx + d * 13;
+    this.push = -d * H.recoil;
+    if (!this.onGround && !this.climbing && H.recoil > 100) this.vy = Math.min(this.vy, 0) - 35;   // لگد در هوا
+    if (H.shake) game.shake(H.shake);
     const add = b => game.bullets.push(b);
-    const sx = game.world.solidAt(x, y) ? this.cx + d * 4 : x;   // چسبیده به دیوار هم بشود کند
+    const sx = game.world.solidAt(x, y) ? this.cx + d * 4 : x;
+    const flash = (len, size) => { if (!game.world.solidAt(this.cx + d * 8, y)) game.muzzle(this.cx + d * len, y, d, size); };
     if (this.hero === 'raad') {
-      add(new Bullet(sx, y + rand(-1.5, 1.5), d * 430, rand(-12, 12))); Sound.play('shoot'); game.shake(1);
+      add(new Bullet(sx, y + rand(-1.5, 1.5), d * 440, rand(-16, 16))); flash(27, 7); game.shell(this.cx + d * 6, y - 2, d); Sound.play('shoot');
     } else if (this.hero === 'kooh') {
-      for (let i = -3; i <= 3; i++) add(new Bullet(sx, y, d * rand(330, 420), i * 38, { life: 0.24, dig: 1.5 }));
-      this.x -= game.world.rectSolid(this.x - d * 3, this.y, this.w, this.h) ? 0 : d * 3;
-      Sound.play('shotgun'); game.shake(3);
+      for (let i = -3; i <= 3; i++) add(new Bullet(sx, y, d * rand(320, 430), i * 40, { life: 0.23, dig: 1.5 }));
+      flash(27, 13); game.shell(this.cx, y - 2, d); game.smoke(this.cx + d * 24, y, 6); Sound.play('shotgun');
     } else if (this.hero === 'shoale') {
-      add(new Bullet(sx, y, d * rand(200, 260), rand(-35, 35), { kind: 'flame', life: 0.45, dmg: 1 })); Sound.play('flame');
+      add(new Bullet(sx, y, d * rand(200, 270), rand(-38, 38), { kind: 'flame', life: 0.45 })); Sound.play('flame');
+    } else if (this.hero === 'tir') {
+      add(new Bullet(sx, y - 4, d * 285, 0, { kind: 'rocket', life: 1.4 })); flash(30, 12);
+      for (let i = 0; i < 14; i++) game.particle(this.cx - d * 16, y - 4, -d * rand(60, 190), rand(-35, 35), pick(['#ffd24a', '#ff7a1e', '#bbb', '#888']), rand(0.15, 0.4), rand(2, 5), 0);
+      Sound.play('rocket');
+    } else if (this.hero === 'sayeh') {
+      this.slashT = 0.18; this.slash(game, 3); Sound.play('knife');
     } else {
-      add(new Bullet(sx, y, d * 270, 0, { kind: 'rocket', life: 1.4 })); Sound.play('rocket'); game.shake(2);
+      add(new Bullet(sx, y, d * 620, 0, { dmg: 6, dig: 3, pierce: 4, life: 0.8 })); flash(32, 10); game.shell(this.cx, y - 2, d); Sound.play('shotgun');
     }
+  }
+  // ضربهٔ شمشیر: دشمن، اشیا، گلولهٔ دشمن و زمین
+  slash(game, dmg) {
+    const d = this.dir, box = { x: d > 0 ? this.cx : this.cx - 28, y: this.y - 4, w: 28, h: this.h + 6 };
+    for (const e of game.enemies) if (!e.dead && overlap(box, e)) e.hurt(dmg, d, game);
+    for (const o of game.props) if (!o.dead && o.shootable && overlap(box, o)) o.hit(1, game);
+    for (const b of game.bullets) if (!b.friendly && overlap(box, { x: b.x - 2, y: b.y - 2, w: 4, h: 4 })) { b.friendly = true; b.vx = -b.vx * 1.4; b.vy *= -1; Sound.play('hit'); }
+    const tx = Math.floor((this.cx + d * 12) / D.TILE);
+    for (const yy of [this.y + 3, this.y + this.h - 3]) game.world.damage(tx, Math.floor(yy / D.TILE), 1, game);
   }
   useSpecial(game, H) {
     if (this.ammo <= 0) return;
     this.ammo--;
-    if (H.special === 'airstrike') {
-      game.airstrike(this.cx + this.dir * 90);
-    } else {
-      game.grenades.push(new Grenade(this.cx - 3 + this.dir * 4, this.y + 2, this.dir, H.special));
-      Sound.play('knife');
-    }
+    if (H.special === 'airstrike') game.airstrike(this.cx + this.dir * 90);
+    else if (H.special === 'dash') { this.dashT = 0.28; this.slashT = 0.28; this.climbing = false; Sound.play('rocket'); }
+    else { game.grenades.push(new Grenade(this.cx - 3 + this.dir * 5, this.y + 2, this.dir, H.special)); this.knifeT = 0.2; this.throwing = true; Sound.play('knife'); }
   }
   knife(game) {
-    this.knifeT = 0.25; Sound.play('knife');
-    const box = { x: this.dir > 0 ? this.x + this.w : this.x - 14, y: this.y, w: 14, h: this.h };
-    for (const e of game.enemies) if (!e.dead && overlap(box, e)) e.hurt(3, this.dir, game);
+    this.knifeT = 0.26; this.throwing = false; Sound.play('knife');
+    const strong = this.hero === 'kooh';
+    const box = { x: this.dir > 0 ? this.x + this.w : this.x - 17, y: this.y, w: 17, h: this.h };
+    for (const e of game.enemies) if (!e.dead && overlap(box, e)) { e.hurt(strong ? 8 : 3, this.dir, game); game.shake(2); }
     for (const o of game.props) if (!o.dead && o.shootable && overlap(box, o)) o.hit(1, game);
-    const w = game.world;
-    // پایین نگه داشته شود، زمین زیر پا کنده می‌شود
-    if (Input.state.down) w.damage(Math.floor(this.cx / D.TILE), Math.floor((this.y + this.h + 4) / D.TILE), 1, game);
+    const w = game.world, dmg = strong ? 3 : 1;
+    if (Input.state.down) w.damage(Math.floor(this.cx / D.TILE), Math.floor((this.y + this.h + 4) / D.TILE), dmg, game);
     else {
       const tx = Math.floor((this.cx + this.dir * 12) / D.TILE);
-      w.damage(tx, Math.floor((this.y + 4) / D.TILE), 1, game);
-      w.damage(tx, Math.floor((this.y + this.h - 2) / D.TILE), 1, game);
+      w.damage(tx, Math.floor((this.y + 4) / D.TILE), dmg, game);
+      w.damage(tx, Math.floor((this.y + this.h - 2) / D.TILE), dmg, game);
     }
+    if (strong) game.shake(3);
   }
+
   draw(g) {
     if (this.dead || (this.invul > 0 && (this.invul * 14 | 0) % 2)) return;
-    let f = 0;
-    if (!this.onGround && !this.climbing) f = 4;
-    else if (Math.abs(this.vx) > 1 || this.climbing) f = (this.anim | 0) % 4;
     const dir = this.wall || this.dir;
+    const pose = poseOf(this, this.anim, this.climbing, this.wall, this.landT);
     g.save();
-    g.translate(Math.round(this.cx - dir * this.kick), Math.round(this.y + this.h));
+    g.translate(Math.round(this.cx), Math.round(this.y + this.h));
     g.scale(dir, 1);
-    g.drawImage(Sprites.man(this.hero, f), -12, -21);
-    if (this.knifeT > 0.1) { g.fillStyle = '#eef6ff'; g.fillRect(8, -13, 9, 2); g.fillRect(13, -16, 3, 8); }
+    // کشیدگی هنگام پرش و پهن‌شدن هنگام فرود
+    if (this.flip > 0) { g.translate(0, -12); g.rotate((1 - this.flip / 0.35) * Math.PI * 2); g.translate(0, 12); }
+    else if (!this.onGround && !this.climbing && this.vy < -150) g.scale(0.92, 1.1);
+    else if (this.landT > 0) g.scale(1.12, 0.9);
+    // لگد: تنه کمی به عقب خم می‌شود
+    if (this.kick > 2) { g.translate(-this.kick * 0.35, 0); g.rotate(-this.kick * 0.016); }
+    g.drawImage(Sprites.man(this.hero, pose), -14, -29);
+
+    const bob = pose === 'land' ? 3 : (pose === 'run1' || pose === 'run3' || pose === 'idle1') ? 1 : 0;
+    g.translate(-4, -13 + bob);                    // شانه
+    if (this.knifeT > 0) {
+      const t = 1 - this.knifeT / 0.26;            // ۰ تا ۱: عقب‌بردن، ضربه، برگشت
+      const a = t < 0.25 ? -2.2 * (t / 0.25) : t < 0.6 ? -2.2 + 3.1 * ((t - 0.25) / 0.35) : 0.9 * (1 - (t - 0.6) / 0.4);
+      if (!this.throwing && t > 0.25 && t < 0.7) {
+        g.strokeStyle = 'rgba(230,244,255,.85)'; g.lineWidth = 3;
+        g.beginPath(); g.arc(2, 0, 17, -1.3, a + 0.2); g.stroke();
+      }
+      g.rotate(a);
+      g.drawImage(Sprites.arm('hostage'), -8, -8, 40, 18);
+      if (!this.throwing) { g.rotate(-0.1); g.drawImage(Sprites.knife(), 0, 5); }
+    } else if (this.slashT > 0) {
+      const a = -2 + 3 * (1 - Math.max(0, this.slashT) / 0.18);
+      g.strokeStyle = 'rgba(160,255,240,.85)'; g.lineWidth = 4;
+      g.beginPath(); g.arc(2, 0, 26, -1.8, Math.min(a, 1.1)); g.stroke();
+      g.rotate(Math.min(a, 1));
+      g.drawImage(Sprites.arm(this.hero), -8, -11);
+    } else {
+      const climbRaise = this.climbing ? -1.2 + ((this.anim | 0) % 2) * 0.4 : 0;
+      g.rotate(climbRaise - this.kick * 0.03);
+      g.drawImage(Sprites.arm(this.climbing ? 'hostage' : this.hero), -8 - this.kick, -8);
+    }
     g.restore();
-    // نشانگر بالای سر بازیکن
     g.fillStyle = '#ffe14a';
-    const x = Math.round(this.cx), y = Math.round(this.y) - 9;
+    const x = Math.round(this.cx), y = Math.round(this.y) - 13;
     g.fillRect(x - 3, y, 7, 2); g.fillRect(x - 1, y + 2, 3, 2);
   }
 }

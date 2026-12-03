@@ -100,5 +100,16 @@ function buildLevel1() {
   add('cage', 206, 15); add('propane', 212, 18); add('barrel', 228, 18); add('cage', 235, 15);
   add('boss', 232, 13.5);
 
-  return { world, things, bossGate: 210 * D.TILE, name: 'مرحلهٔ ۱ — اردوگاه جنگلی' };
+  // تزئینات روی زمین: نخل‌ها و بوته‌ها
+  const decor = [];
+  for (let x = 2; x < W - 6; x++) {
+    let y = 1;
+    while (y < H && !world.get(x, y)) y++;
+    if (world.get(x, y) !== T.DIRT || world.back[world.i(x, y - 1)]) continue;
+    const r = hash(x, 77);
+    if (x % 11 === 5 || r > 0.95) decor.push({ kind: 'palm', x, y, v: x % 4 });
+    else if (r < 0.28) decor.push({ kind: 'bush', x, y, v: Math.floor(r * 90) % 6 });
+  }
+
+  return { world, things, decor, bossGate: 210 * D.TILE, name: 'مرحلهٔ ۱ — اردوگاه جنگلی' };
 }

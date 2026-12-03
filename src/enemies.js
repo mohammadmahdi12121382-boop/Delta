@@ -10,7 +10,7 @@ const ENEMY_TYPES = {
 class Enemy extends Body {
   constructor(kind, x, floor) {
     const heavy = kind === 'heavy';
-    super(x - (heavy ? 7 : 5), floor - (heavy ? 22 : 17), heavy ? 14 : 10, heavy ? 22 : 17);
+    super(x - (heavy ? 7.5 : 5.5), floor - (heavy ? 25 : 20), heavy ? 15 : 11, heavy ? 25 : 20);
     Object.assign(this, ENEMY_TYPES[kind]);
     this.kind = kind; this.dir = -1; this.state = 'idle'; this.timer = rand(0.5, 2); this.cool = 0;
     this.burst = 0; this.anim = 0; this.flash = 0; this.fuse = -1; this.maxFall = 0;
@@ -25,6 +25,7 @@ class Enemy extends Body {
   die(dir, game) {
     if (this.dead) return;
     this.dead = true; game.score += this.score; game.kills++;
+    if (this.kind !== 'bomber') game.corpse(this, this.kind, dir);
     game.gore(this.cx, this.cy, dir);
     if (this.kind === 'bomber') game.pending.push({ t: 0.1, x: this.cx, y: this.cy, r: 40 });
   }
@@ -40,7 +41,7 @@ class Enemy extends Body {
   }
   update(dt, game) {
     const p = game.player, w = game.world;
-    this.flash -= dt; this.cool -= dt; this.timer -= dt;
+    this.flash -= dt; this.cool -= dt; this.timer -= dt; this.kick = Math.max(0, (this.kick || 0) - dt * 30);
     const dx = p.cx - this.cx;
     this.vx = 0;
     const seen = this.sees(game);
@@ -68,7 +69,8 @@ class Enemy extends Body {
           this.burst--;
           this.cool = this.burst ? (this.kind === 'heavy' ? 0.09 : 0.14) : this.rate;
           const sp = this.kind === 'sniper' ? 360 : 190;
-          const y = this.y + (this.kind === 'heavy' ? 14 : 9);
+          const y = this.y + (this.kind === 'heavy' ? 16 : 12);
+          this.kick = 4;
           const spread = this.kind === 'heavy' ? 28 : this.kind === 'sniper' ? 0 : 9;
           game.bullets.push(new Bullet(this.cx + this.dir * 10, y, this.dir * sp, rand(-spread, spread), { friendly: false, life: 1.6, dig: this.kind === 'heavy' ? 1 : 0 }));
           game.muzzle(this.cx + this.dir * 13, y); Sound.play('enemyShot');
@@ -94,18 +96,19 @@ class Enemy extends Body {
   }
   draw(g) {
     const heavy = this.kind === 'heavy';
-    const f = !this.onGround ? 4 : this.vx ? (this.anim | 0) % 4 : 0;
+    const pose = poseOf(this, this.anim, false, 0, 0);
     g.save();
     g.translate(Math.round(this.cx), Math.round(this.y + this.h));
-    const s = heavy ? 1.3 : 1;
+    const s = heavy ? 1.25 : 1;
     g.scale(this.dir * s, s);
     if (this.flash > 0) g.filter = 'brightness(3)';
-    g.drawImage(Sprites.man(this.kind, f), -12, -21);
+    g.drawImage(Sprites.man(this.kind, pose), -14, -29);
+    if (this.kind !== 'bomber') g.drawImage(Sprites.arm(this.kind), -12 - (this.kick || 0), -21);
     g.restore();
     if (this.state === 'alert' || this.fuse >= 0) {
-      const x = Math.round(this.cx), y = Math.round(this.y) - 16;
-      g.fillStyle = '#fff'; g.fillRect(x - 6, y, 12, 12); g.fillRect(x - 2, y + 12, 3, 2);
-      g.fillStyle = '#111'; g.fillRect(x - 1, y + 2, 3, 5); g.fillRect(x - 1, y + 8, 3, 2);
+      const x = Math.round(this.cx), y = Math.round(this.y) - 20;
+      g.fillStyle = '#fff'; g.fillRect(x - 7, y, 14, 14); g.fillRect(x - 2, y + 14, 3, 2);
+      g.fillStyle = '#111'; g.fillRect(x - 1, y + 2, 3, 6); g.fillRect(x - 1, y + 10, 3, 2);
     }
   }
 }

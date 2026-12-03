@@ -85,7 +85,7 @@ const Render = (() => {
     const p = game.player, W = D.viewW, H = D.VIEW_H;
     g.fillStyle = 'rgba(0,0,0,.65)'; g.fillRect(4, 4, 112, 26);
     g.fillStyle = '#2f8fe0'; g.fillRect(4, 4, 112, 1); g.fillRect(4, 29, 112, 1);
-    g.drawImage(Sprites.portrait(p.hero), 7, 7);
+    g.drawImage(Sprites.man(p.hero, 'idle0'), 4, 0, 22, 17, 6, 6, 23, 22);
     for (let i = 0; i < p.ammo; i++) { g.fillStyle = '#e9edf2'; g.fillRect(31 + i * 6, 8, 3, 8); g.fillStyle = '#f2b63a'; g.fillRect(31 + i * 6, 8, 3, 2); }
     text(g, `جان ${game.lives}`, 112, 23, 9, '#fff', 'right');
     text(g, HEROES[p.hero].name, 112, 12, 9, '#ffe14a', 'right');
@@ -124,5 +124,21 @@ const Render = (() => {
     for (const b of L.buttons) { circle(b.x, b.y, b.r, s[b.id]); text(g, labels[b.id], b.x, b.y, b.r > 20 ? 11 : 9, '#fff'); }
   }
 
-  return { init, background, terrain, hud, text };
+  // قهرمان کامل (بدن + سلاح) با کف پا در (x, y)
+  function hero(g, id, x, y, s) {
+    g.save(); g.translate(x, y); g.scale(s, s);
+    g.drawImage(Sprites.man(id, 'idle0'), -14, -29);
+    g.drawImage(Sprites.arm(id), -12, -21);
+    g.restore();
+  }
+  function decor(g, world, list, camX) {
+    for (const d of list) {
+      const px = d.x * D.TILE, base = d.y * D.TILE;
+      if (px < camX - 80 || px > camX + D.viewW + 80 || !world.get(d.x, d.y)) continue;
+      if (d.kind === 'palm') g.drawImage(Sprites.palm(d.v), px - 28, base - 95);
+      else g.drawImage(Sprites.bush(d.v), px - 4, base - 13);
+    }
+  }
+
+  return { init, background, terrain, hud, text, hero, decor };
 })();

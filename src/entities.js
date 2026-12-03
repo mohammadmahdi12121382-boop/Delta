@@ -57,7 +57,7 @@ class Bullet {
         if (e.dead || !overlap(box, e) || (this.hitSet && this.hitSet.has(e))) continue;
         if (this.kind === 'rocket') return this.blow(game);
         e.hurt(this.dmg, sign(this.vx), game);
-        if (this.kind === 'flame') { (this.hitSet || (this.hitSet = new Set())).add(e); continue; }
+        if (this.kind === 'flame' || this.pierce > 0) { this.pierce--; (this.hitSet || (this.hitSet = new Set())).add(e); continue; }
         this.dead = true; return;
       }
     } else {
@@ -74,6 +74,7 @@ class Bullet {
     const tx = Math.floor(this.x / D.TILE), ty = Math.floor(this.y / D.TILE);
     if (w.get(tx, ty) !== T.EMPTY) {
       if (this.kind === 'rocket') return this.blow(game);
+      if (this.pierce > 0 && w.get(tx, ty) !== T.STEEL) { this.pierce--; w.damage(tx, ty, this.dig, game); return; }
       this.dead = true;
       if (this.kind === 'flame') { const t = w.get(tx, ty); if (t === T.WOOD || t === T.THATCH) w.damage(tx, ty, 1, game); return; }
       if (this.dig > 0) { w.damage(tx, ty, this.dig, game); Sound.play('dig'); }
@@ -99,7 +100,7 @@ class Bullet {
 class Grenade extends Body {
   constructor(x, y, dir, kind) {
     super(x, y, 6, 6);
-    this.vx = dir * (kind === 'dynamite' ? 120 : 180); this.vy = -190; this.fuse = kind === 'dynamite' ? 1.5 : 1.0;
+    this.vx = dir * (kind === 'dynamite' ? 120 : 180); this.vy = -190; this.fuse = kind === 'dynamite' ? 1.5 : kind === 'firebomb' ? 2 : 1.0;
     this.kind = kind;
   }
   update(dt, game) {
@@ -109,7 +110,12 @@ class Grenade extends Body {
     if (this.hitWall) this.vx = -vx * 0.5;
     if (this.onGround) { this.vy = vy > 80 ? -vy * 0.4 : 0; this.vx *= 0.85; }
     this.fuse -= dt;
-    if (this.fuse <= 0 || this.y > game.world.h * D.TILE) { this.dead = true; game.explode(this.cx, this.cy, this.kind === 'dynamite' ? 58 : 42, true); }
+    if (this.kind === 'firebomb' && (this.onGround || this.hitWall)) this.fuse = 0;
+    if (this.fuse <= 0 || this.y > game.world.h * D.TILE) {
+      this.dead = true;
+      game.explode(this.cx, this.cy, this.kind === 'dynamite' ? 58 : this.kind === 'firebomb' ? 26 : 42, true);
+      if (this.kind === 'firebomb') for (let i = 0; i < 40; i++) game.bullets.push(new Bullet(this.cx, this.cy - 4, rand(-190, 190), rand(-150, 20), { kind: 'flame', life: rand(0.3, 0.45) }));
+    }
   }
   draw(g) {
     g.fillStyle = this.kind === 'dynamite' ? '#d1342a' : '#2f4a24';
@@ -122,7 +128,7 @@ class Grenade extends Body {
 /* بشکهٔ قرمز، کپسول گاز، جعبه */
 class Prop extends Body {
   constructor(kind, x, floor) {
-    const size = { barrel: [12, 16], propane: [12, 18], crate: [14, 14] }[kind];
+    const size = { barrel: [14, 18], propane: [14, 20], crate: [14, 14] }[kind];
     super(x - size[0] / 2, floor - size[1], size[0], size[1]);
     Object.assign(this, { kind, hp: kind === 'crate' ? 3 : 1, shootable: true, fuse: -1, flying: false });
   }
@@ -131,7 +137,7 @@ class Prop extends Body {
     this.hp -= dmg;
     if (this.hp > 0) return;
     if (this.kind === 'crate') { this.dead = true; game.debris(this.cx, this.cy, ['#a8703a', '#5e3a18'], 12); }
-    else if (this.kind === 'barrel') { if (this.fuse < 0) this.fuse = 0.12; }
+    else if (this.kind === 'barrel') { if (this.fuse < 0) { this.fuse = 0.4; Sound.play('hiss'); } }
     else if (!this.flying) { this.flying = true; this.fuse = 1.1; this.vy = -60; Sound.play('hiss'); }
   }
   update(dt, game) {
@@ -149,30 +155,45 @@ class Prop extends Body {
     }
     if (this.fuse >= 0) {
       this.fuse -= dt;
-      if (this.fuse < 0) { this.dead = true; game.explode(this.cx, this.cy, this.kind === 'propane' ? 54 : 46, true); }
+      if (this.fuse < 0) { this.dead = true; game.explode(this.cx, this.cy, this.kind === 'propane' ? 54 : 48, false); }
     }
     if (this.y > game.world.h * D.TILE) this.dead = true;
   }
-  draw(g) { g.drawImage(Sprites[this.kind](), Math.round(this.x), Math.round(this.y)); }
+  draw(g) {
+    const blink = this.kind === 'barrel' && this.fuse >= 0 && (this.fuse * 20 | 0) % 2;
+    if (blink) g.filter = 'brightness(2.6)';
+    g.drawImage(Sprites[this.kind](), Math.round(this.x), Math.round(this.y));
+    g.filter = 'none';
+  }
 }
 
-/* قفس اسیر: لمس کن تا آزاد شود، جان اضافه می‌گیری و قهرمان عوض می‌شود */
+/* قفس گروگان: اول با شلیک یا ضربه قفس را بشکن؛ گروگان سالم می‌ماند و با لمس نجات می‌یابد */
 class Cage extends Body {
-  constructor(x, floor) { super(x - 11, floor - 24, 22, 24); this.shootable = false; this.t = rand(0, 6); }
+  constructor(x, floor) { super(x - 14, floor - 32, 28, 32); this.shootable = true; this.broken = false; this.t = rand(0, 6); this.safeT = 0; }
+  hit(dmg, game) {
+    if (this.broken) return;
+    this.broken = true; this.shootable = false; this.safeT = 0.35; this.vy = -90;
+    game.debris(this.cx, this.cy, ['#9aa2ad', '#5c636d', '#c4ccd6'], 22); game.shake(2); Sound.play('hit');
+  }
   update(dt, game) {
-    this.t += dt; this.fall(dt); this.move(game.world, dt);
+    this.t += dt; this.safeT -= dt; this.fall(dt); this.move(game.world, dt);
     const p = game.player;
-    if (!p.dead && overlap(this, p)) { this.dead = true; game.rescue(this); }
+    if (this.broken && this.safeT <= 0 && !p.dead && overlap(this, p)) { this.dead = true; game.rescue(this); }
     if (this.y > game.world.h * D.TILE) this.dead = true;
   }
   draw(g) {
     const x = Math.round(this.x), y = Math.round(this.y);
-    g.drawImage(Sprites.man('hostage', 0), x - 1, y);
-    g.drawImage(Sprites.cage(), x, y);
+    const wave = this.broken && (this.t * 5 | 0) % 2;
+    g.drawImage(Sprites.man('hostage', wave ? 'idle1' : 'idle0'), x, y + 3);
+    g.save(); g.translate(x + 11, y + 18);
+    if (this.broken) g.rotate(wave ? -2.1 : -1.5);
+    g.drawImage(Sprites.arm('hostage'), -8, -8);
+    g.restore();
+    if (!this.broken) g.drawImage(Sprites.cage(), x, y);
     const by = y - 14 + Math.round(Math.sin(this.t * 4) * 1.5);
-    g.fillStyle = '#fff'; g.fillRect(x - 2, by, 27, 11); g.fillRect(x + 9, by + 11, 4, 2);
-    g.fillStyle = '#12877e'; g.font = 'bold 8px Tahoma, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText('نجات', x + 11.5, by + 6);
+    g.fillStyle = '#fff'; g.fillRect(x + 1, by, 27, 11); g.fillRect(x + 12, by + 11, 4, 2);
+    g.fillStyle = this.broken ? '#d4561c' : '#12877e'; g.font = 'bold 8px Tahoma, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(this.broken ? 'کمک!' : 'نجات', x + 14.5, by + 6);
   }
 }
 

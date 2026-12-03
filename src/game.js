@@ -8,7 +8,7 @@ class Game {
     this.level = level; this.world = level.world;
     Object.assign(this, {
       enemies: [], props: [], bullets: [], grenades: [], particles: [], bombs: [], pending: [], strikes: [],
-      score: 0, kills: 0, lives: 3, rescued: 0, totalCages: 0, shakeAmt: 0, msg: '', msgT: 0, respawnT: 0,
+      corpses: [], score: 0, kills: 0, lives: 3, rescued: 0, totalCages: 0, shakeAmt: 0, msg: '', msgT: 0, respawnT: 0,
       boss: null, chopper: null, endT: 0, elapsed: 0,
     });
     for (const t of level.things) {
@@ -31,6 +31,7 @@ class Game {
   rescue(cage) {
     this.rescued++; this.lives++; this.score += 500; Sound.play('rescue');
     const next = pick(Object.keys(HEROES).filter(h => h !== this.player.hero));
+    this.player.dashT = 0;
     this.player.setHero(next); this.player.invul = Math.max(this.player.invul, 1);
     this.say(`${HEROES[next].name} به تیم پیوست — ${HEROES[next].gun}`);
     this.debris(cage.cx, cage.cy, ['#8a929d', '#4a5058'], 14);
@@ -70,7 +71,8 @@ class Game {
     if (b && !b.dead && b.dying < 0 && x > b.x - r * 0.6 && x < b.x + b.w + r * 0.6 && y > b.y - r * 0.6 && y < b.y + b.h + r * 0.6) b.hurt(9, 0, this);
     for (const o of this.props) if (!o.dead && o.shootable && near(o)) o.hit(5, this);
     const p = this.player;
-    if (!safe && !p.dead && Math.hypot(p.cx - x, p.cy - y) < r * 0.8) p.hurt(this);
+    if (!safe && !p.dead && Math.hypot(p.cx - x, p.cy - y) < r * 0.95) p.hurt(this);
+    for (const c of this.corpses) if (near(c)) { c.vx += sign(c.cx - x) * 140; c.vy = -rand(180, 320); }
     for (let i = 0; i < r * 0.9; i++) {
       const a = rand(0, 6.28), s = rand(20, r * 3);
       this.particle(x + Math.cos(a) * 4, y + Math.sin(a) * 4, Math.cos(a) * s, Math.sin(a) * s - 20,
@@ -93,7 +95,16 @@ class Game {
   debris(x, y, colors, n) { for (let i = 0; i < n; i++) this.particle(x + rand(-6, 6), y + rand(-6, 6), rand(-80, 80), rand(-150, 20), pick(colors), rand(0.4, 0.9), irand(2, 4), 600); }
   blood(x, y, dir, n) { for (let i = 0; i < n; i++) this.particle(x, y, dir * rand(20, 120) + rand(-30, 30), rand(-100, 30), pick(['#c01818', '#8a0e0e']), rand(0.3, 0.7), 2, 600); }
   gore(x, y, dir) { this.blood(x, y, dir, 16); this.debris(x, y, ['#c01818', '#6a4a30', '#3a3526'], 7); }
-  muzzle(x, y) { this.particle(x, y, 0, 0, '#fff0a0', 0.045, 6, 0); }
+  muzzle(x, y, dir = 1, size = 7) { this.particles.push({ muzzle: true, x, y, dir, size, life: 0.05, max: 0.05 }); }
+  shell(x, y, dir) { this.particle(x, y, -dir * rand(30, 80), rand(-170, -90), '#e8b83a', 0.9, 2, 600); }
+  dust(x, y, n) { for (let i = 0; i < n; i++) this.particle(x + rand(-6, 6), y - 1, rand(-45, 45), rand(-30, -4), '#b8a888', rand(0.15, 0.4), rand(2, 4), 40); }
+  smoke(x, y, n) { for (let i = 0; i < n; i++) this.particle(x, y, rand(-30, 30), rand(-35, 5), '#bdbab2', rand(0.2, 0.5), rand(3, 6), 40); }
+  corpse(body, kind, dir) {
+    if (this.corpses.length > 14) this.corpses.shift();
+    const c = new Body(body.x, body.y, body.w, body.h);
+    Object.assign(c, { kind, dir: -(dir || 1), vx: (dir || rand(-1, 1)) * rand(80, 170), vy: -rand(140, 260), angle: 0, spin: (dir || 1) * rand(5, 11), life: 3.5 });
+    this.corpses.push(c);
+  }
 
   airstrike(x) {
     this.say('حملهٔ هوایی!', 1.2); Sound.play('alert');
@@ -112,17 +123,10 @@ class Game {
   update(dt) {
     this.time += dt;
     const P = Input.pressed, tapped = Input.taps.length > 0 || P.confirm;
-    if (this.state === 'title') { if (tapped) { this.state = 'play'; this.say(this.level.name, 3); goFullscreen(); } return; }
-    if (this.state === 'pause') {
-      const tap = Input.taps[0];
-      if (tap && tap.y > 150 && tap.y < 180) { this.load(); this.state = 'play'; }
-      else if (tap && tap.y > 182 && tap.y < 212) Sound.toggle();
-      else if (tap || P.pauseKey || P.confirm) this.state = 'play';
-      return;
-    }
+    if (['title', 'heroes', 'update', 'pause'].includes(this.state)) return Menu.update(this);
     if (this.state === 'over' || this.state === 'win') {
       this.stateT += dt;
-      if (this.stateT > 1.2 && tapped) { this.load(); this.state = 'play'; this.say(this.level.name, 3); }
+      if (this.stateT > 1.2 && tapped) { this.load(); this.state = 'title'; }
       if (this.state === 'win') this.updateParticles(dt);
       return;
     }
@@ -155,6 +159,15 @@ class Game {
     for (const q of this.pending) { q.t -= dt; if (q.t <= 0) { q.dead = true; this.explode(q.x, q.y, q.r, false); } }
     this.world.update(dt, this);
     this.updateParticles(dt);
+    for (const c of this.corpses) {
+      c.life -= dt; c.fall(dt);
+      const vx = c.vx, vy = c.vy;
+      c.move(this.world, dt);
+      if (c.hitWall) c.vx = -vx * 0.4;
+      if (c.onGround) { c.vx *= 0.8; if (vy > 120) c.vy = -vy * 0.3; c.spin = 0; c.angle = -Math.PI / 2; }
+      c.angle += c.spin * dt;
+    }
+    this.corpses = this.corpses.filter(c => c.life > 0);
     for (const k of ['enemies', 'props', 'bullets', 'grenades', 'bombs', 'strikes', 'pending']) this[k] = this[k].filter(o => !o.dead);
 
     // هلیکوپتر نجات
@@ -184,7 +197,7 @@ class Game {
   updateParticles(dt) {
     for (const q of this.particles) {
       q.life -= dt;
-      if (q.flash) continue;
+      if (q.flash || q.muzzle) continue;
       q.vy += q.grav * dt; q.x += q.vx * dt; q.y += q.vy * dt;
       if (q.grav > 300 && this.world.solidAt(q.x, q.y)) { q.vx = 0; q.vy = 0; q.grav = 0; q.y = Math.floor(q.y / D.TILE) * D.TILE - 1; }
     }
@@ -198,6 +211,12 @@ class Game {
     g.save();
     g.translate(-cx, -cy);
     Render.terrain(g, this.world, cx, cy);
+    Render.decor(g, this.world, this.level.decor, cx);
+    for (const c of this.corpses) {
+      if (c.life < 1 && (c.life * 12 | 0) % 2) continue;
+      g.save(); g.translate(Math.round(c.cx), Math.round(c.onGround ? c.y + c.h - 5 : c.cy)); g.scale(c.dir, 1); g.rotate(c.angle * c.dir);
+      g.drawImage(Sprites.man(c.kind, 'fall'), -14, -17); g.restore();
+    }
     const vis = o => o.x < cx + D.viewW + 40 && o.x + (o.w || 0) > cx - 40;
     for (const o of this.props) if (vis(o)) o.draw(g, this.time);
     for (const e of this.enemies) if (vis(e) && (e !== this.boss || e.active)) e.draw(g, this.time);
@@ -207,13 +226,20 @@ class Game {
     for (const n of this.grenades) n.draw(g);
     for (const b of this.bombs) { g.fillStyle = '#1b1b1f'; g.fillRect(b.x - 3, b.y - 4, 6, 8); g.fillStyle = '#e0392b'; g.fillRect(b.x - 3, b.y - 6, 6, 2); }
     for (const q of this.particles) {
+      if (q.muzzle) {
+        const z = q.size, d = q.dir;
+        g.fillStyle = '#ff9a1e'; g.fillRect(q.x - z / 2, q.y - z / 2, z, z);
+        g.fillRect(d > 0 ? q.x : q.x - z * 2, q.y - 1, z * 2, 3); g.fillRect(q.x - 1, q.y - z, 2, z * 2);
+        g.fillStyle = '#fff6c0'; g.fillRect(q.x - z / 4, q.y - z / 4, z / 2 + 1, z / 2 + 1);
+        continue;
+      }
       if (q.flash) { g.fillStyle = 'rgba(255,250,220,.85)'; g.beginPath(); g.arc(q.x, q.y, q.r, 0, 6.3); g.fill(); continue; }
       g.fillStyle = q.color;
       const s = q.grav === 40 ? q.size * (q.life / q.max) + 1 : q.size;
       g.fillRect(Math.round(q.x - s / 2), Math.round(q.y - s / 2), Math.ceil(s), Math.ceil(s));
     }
     g.restore();
-    if (this.state !== 'title') Render.hud(g, this);
+    if (!['title', 'heroes', 'update'].includes(this.state)) Render.hud(g, this);
     this.overlay(g);
   }
 
@@ -232,37 +258,19 @@ class Game {
   overlay(g) {
     const W = D.viewW, H = D.VIEW_H, mid = W / 2;
     const dim = a => { g.fillStyle = `rgba(5,10,16,${a})`; g.fillRect(0, 0, W, H); };
-    if (this.state === 'title') {
-      dim(0.6);
-      g.fillStyle = '#19b3a6'; g.beginPath(); g.moveTo(mid, 22); g.lineTo(mid + 26, 66); g.lineTo(mid - 26, 66); g.fill();
-      g.fillStyle = '#0b1218'; g.beginPath(); g.moveTo(mid, 38); g.lineTo(mid + 12, 59); g.lineTo(mid - 12, 59); g.fill();
-      Render.text(g, 'DELTA STRIKE', mid, 88, 28, '#ffe14a');
-      Render.text(g, 'مرحلهٔ ۱ — اردوگاه جنگلی', mid, 112, 11, '#fff');
-      Object.keys(HEROES).forEach((h, i) => {
-        const x = mid - 90 + i * 60;
-        g.drawImage(Sprites.man(h, 0), x - 18, 126, 36, 33);
-        Render.text(g, HEROES[h].name, x, 170, 10, '#8fe0ff');
-      });
-      if ((this.time * 2 | 0) % 2 === 0) Render.text(g, 'برای شروع لمس کن', mid, 192, 13, '#fff');
-      Render.text(g, 'کیبورد: جهت‌ها • Space پرش • J آتش • L ویژه • I چاقو', mid, 222, 8, '#9fb2c2');
-    } else if (this.state === 'pause') {
-      dim(0.7);
-      Render.text(g, 'توقف', mid, 70, 22, '#ffe14a');
-      Render.text(g, 'برای ادامه لمس کن', mid, 110, 12, '#fff');
-      Render.text(g, '↻ شروع دوباره', mid, 165, 12, '#ff9a8a');
-      Render.text(g, Sound.muted ? 'صدا: خاموش' : 'صدا: روشن', mid, 197, 12, '#8fe0ff');
-    } else if (this.state === 'over') {
+    if (['title', 'heroes', 'update', 'pause'].includes(this.state)) Menu.draw(g, this);
+    else if (this.state === 'over') {
       dim(0.75);
       Render.text(g, 'ماموریت شکست خورد', mid, 90, 20, '#ff6a5a');
       Render.text(g, `امتیاز: ${this.score}`, mid, 124, 12, '#fff');
-      Render.text(g, 'برای تلاش دوباره لمس کن', mid, 165, 12, '#ffe14a');
+      Render.text(g, 'برای برگشت به منو لمس کن', mid, 165, 12, '#ffe14a');
     } else if (this.state === 'win') {
       dim(0.7);
       Render.text(g, 'منطقه آزاد شد!', mid, 60, 24, '#ffe14a');
       const m = Math.floor(this.elapsed / 60), s = String(Math.floor(this.elapsed % 60)).padStart(2, '0');
       [`امتیاز: ${this.score}`, `دشمنان: ${this.kills}`, `اسیران آزادشده: ${this.rescued} از ${this.totalCages}`, `زمان: ${m}:${s}`]
         .forEach((t, i) => Render.text(g, t, mid, 100 + i * 20, 12, '#fff'));
-      Render.text(g, 'برای بازی دوباره لمس کن', mid, 200, 12, '#8fe0ff');
+      Render.text(g, 'برای برگشت به منو لمس کن', mid, 200, 12, '#8fe0ff');
     }
   }
 }
@@ -293,6 +301,7 @@ function goFullscreen() {
   Render.init();
   const game = new Game();
   window.__game = game;   // برای تست خودکار
+  let booted = false;
   let last = performance.now(), acc = 0;
   function frame(now) {
     acc += Math.min(0.1, (now - last) / 1000); last = now;
@@ -310,6 +319,8 @@ function goFullscreen() {
       g.imageSmoothingEnabled = false;
       game.draw(g);
     }
+    // به اندروید خبر می‌دهیم نسخه سالم بالا آمد (وگرنه به نسخهٔ قبلی برمی‌گردد)
+    if (!booted) { booted = true; if (window.DeltaNative) window.DeltaNative.ready(); }
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
