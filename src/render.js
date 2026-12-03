@@ -55,7 +55,15 @@ const Render = (() => {
       if (!t) continue;
       g.drawImage(Sprites.tile(t, Math.floor(hash(x, y) * 4)), px, py);
       if (t === T.DIRT) {
-        if (world.get(x, y - 1) === T.EMPTY) {          // چمن روی خاک
+        if (world.get(x, y - 1) === T.EMPTY) {          // لبهٔ سنگی و چمن
+          g.fillStyle = '#55584a'; g.fillRect(px, py + 3, S, 8);
+          g.fillStyle = '#787c66'; g.fillRect(px + 1, py + 4, S - 2, 2);
+          g.fillStyle = '#2c2e24'; g.fillRect(px, py + 11, S, 2); g.fillRect(px + (x % 2 ? 0 : 9), py + 4, 1, 7);
+          if (hash(x, y + 3) > 0.7) { g.fillRect(px + 4, py + 6, 8, 4); g.fillStyle = '#6a6d58'; g.fillRect(px + 5, py + 7, 6, 2); }
+          if (hash(x + 5, y) > 0.72) for (let k = 0; k < 3; k++) {
+            const fx = px + 2 + k * 5, fh = 3 + Math.floor(hash(x + k, y) * 4);
+            g.fillStyle = '#3f7a22'; g.fillRect(fx, py - fh, 1, fh); g.fillStyle = k % 2 ? '#e0402c' : '#f26a2c'; g.fillRect(fx - 1, py - fh - 2, 3, 2);
+          }
           g.fillStyle = '#4f8f27'; g.fillRect(px, py, S, 4);
           g.fillStyle = '#8fd13c'; g.fillRect(px, py - 1, S, 2);
           for (let k = 0; k < 4; k++) {
@@ -66,6 +74,13 @@ const Render = (() => {
         }
         if (world.get(x, y + 1) === T.EMPTY && hash(x, y + 9) > 0.55) { g.fillStyle = '#3f6a22'; g.fillRect(px + 4, py + S, 2, 3 + Math.floor(hash(y, x) * 7)); }
       }
+      if (t === T.THATCH) {
+        for (let k = 0; k < S; k += 2) { g.fillStyle = k % 4 ? '#c8942c' : '#ecc052'; g.fillRect(px + k, py + S - 1, 2, 2 + Math.floor(hash(x * 8 + k, y) * 5)); }
+        if (world.get(x, y - 1) === T.EMPTY) { g.fillStyle = '#5a3a1c'; g.fillRect(px - 1, py - 5, S + 2, 5); g.fillStyle = '#8a6030'; g.fillRect(px - 1, py - 5, S + 2, 1); g.fillStyle = '#d8c880'; g.fillRect(px + 6, py - 5, 2, 5); }
+      }
+      if (t === T.WOOD && world.get(x, y - 1) === T.EMPTY && x % 2) { g.fillStyle = '#d8c880'; g.fillRect(px + 5, py, 2, 7); g.fillRect(px + 9, py, 2, 7); }
+      const stain = world.stains.get(i);
+      if (stain) for (const s of stain) { g.fillStyle = s.c; g.fillRect(px + s.x, py + s.y, 2, 2); }
       if (world.hp[i] < TILE_HP[t]) { g.fillStyle = 'rgba(0,0,0,.5)'; g.fillRect(px + 4, py + 3, 2, 6); g.fillRect(px + 6, py + 8, 5, 2); }
     }
     for (const f of world.falling) {
@@ -85,7 +100,7 @@ const Render = (() => {
     const p = game.player, W = D.viewW, H = D.VIEW_H;
     g.fillStyle = 'rgba(0,0,0,.65)'; g.fillRect(4, 4, 112, 26);
     g.fillStyle = '#2f8fe0'; g.fillRect(4, 4, 112, 1); g.fillRect(4, 29, 112, 1);
-    g.drawImage(Sprites.man(p.hero, 'idle0'), 4, 0, 22, 17, 6, 6, 23, 22);
+    g.drawImage(Sprites.man(p.hero, 'idle0'), 9, 0, 21, 17, 5, 6, 24, 20);
     for (let i = 0; i < p.ammo; i++) { g.fillStyle = '#e9edf2'; g.fillRect(31 + i * 6, 8, 3, 8); g.fillStyle = '#f2b63a'; g.fillRect(31 + i * 6, 8, 3, 2); }
     text(g, `جان ${game.lives}`, 112, 23, 9, '#fff', 'right');
     text(g, HEROES[p.hero].name, 112, 12, 9, '#ffe14a', 'right');
@@ -127,18 +142,31 @@ const Render = (() => {
   // قهرمان کامل (بدن + سلاح) با کف پا در (x, y)
   function hero(g, id, x, y, s) {
     g.save(); g.translate(x, y); g.scale(s, s);
-    g.drawImage(Sprites.man(id, 'idle0'), -14, -29);
-    g.drawImage(Sprites.arm(id), -12, -21);
+    g.drawImage(Sprites.man(id, 'idle0'), -18, -33);
+    g.drawImage(Sprites.arm(id), -12, -23);
     g.restore();
   }
   function decor(g, world, list, camX) {
     for (const d of list) {
       const px = d.x * D.TILE, base = d.y * D.TILE;
-      if (px < camX - 80 || px > camX + D.viewW + 80 || !world.get(d.x, d.y)) continue;
-      if (d.kind === 'palm') g.drawImage(Sprites.palm(d.v), px - 28, base - 95);
+      if (px < camX - 100 || px > camX + D.viewW + 80 || !world.get(d.x, d.y)) continue;
+      if (d.kind === 'palm') g.drawImage(Sprites.palm(d.v), px - 40, base - 119);
       else g.drawImage(Sprites.bush(d.v), px - 4, base - 13);
     }
   }
 
-  return { init, background, terrain, hud, text, hero, decor };
+  function rain(g, amount, t, camX) {
+    if (amount <= 0) return;
+    const W = D.viewW, H = D.VIEW_H;
+    g.fillStyle = `rgba(20,30,44,${0.34 * amount})`; g.fillRect(0, 0, W, H);
+    g.fillStyle = 'rgba(190,215,240,.55)';
+    for (let i = 0; i < 90 * amount; i++) {
+      const speed = 330 + hash(i, 1) * 130;
+      const y = (hash(i, 2) * H + t * speed) % (H + 12) - 12;
+      const x = ((hash(i, 3) * 700 - t * 60 - camX * 0.8 - y * 0.18) % (W + 20) + W + 20) % (W + 20) - 10;
+      g.fillRect(x, y, 1, 4); g.fillRect(x - 1, y + 4, 1, 3);
+    }
+  }
+
+  return { init, background, terrain, hud, text, hero, decor, rain };
 })();

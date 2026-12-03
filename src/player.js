@@ -30,7 +30,7 @@ class Player extends Body {
   hurt(game) { if (!this.dead && this.invul <= 0 && this.dashT <= 0) this.die(game); }
   die(game) {
     if (this.dead) return;
-    this.dead = true; game.corpse(this, this.hero, -this.dir); game.gore(this.cx, this.cy, 0); Sound.play('die'); game.playerDied();
+    this.dead = true; game.gib(this, this.hero, -this.dir); game.gore(this.cx, this.cy, 0); Sound.play('die'); game.playerDied();
   }
   update(dt, game) {
     if (this.dead) return;
@@ -54,21 +54,21 @@ class Player extends Body {
     if (!this.onGround && !this.climbing && move && w.rectSolid(this.x + move, this.y + 2, this.w, this.h - 6)) this.wall = move;
 
     if (this.climbing) {
-      this.vy = ((I.down ? 1 : 0) - (I.up ? 1 : 0)) * 80;
+      this.vy = ((I.down ? 1 : 0) - (I.up ? 1 : 0)) * 100;
       if (!move) this.x += clamp((Math.floor(this.cx / D.TILE) + 0.5) * D.TILE - this.cx, -60 * dt, 60 * dt);
-      if (this.buffer > 0) { this.climbing = false; this.vy = -250; this.buffer = 0; Sound.play('jump'); }
+      if (this.buffer > 0) { this.climbing = false; this.vy = -310; this.buffer = 0; Sound.play('jump'); }
     } else {
       this.fall(dt);
       if (this.wall) {
-        if (I.jump || I.up) this.vy = -96;
+        if (I.jump || I.up) this.vy = -135;
         else this.vy = Math.min(this.vy, 45);
         if (Math.random() < 0.15) game.dust(this.cx + this.wall * 6, this.y + this.h, 1);
       } else if (this.buffer > 0 && this.coyote > 0) {
-        this.vy = -300; this.coyote = 0; this.buffer = 0; this.jumps = 1; Sound.play('jump'); game.dust(this.cx, this.y + this.h, 5);
+        this.vy = -372; this.coyote = 0; this.buffer = 0; this.jumps = 1; Sound.play('jump'); game.dust(this.cx, this.y + this.h, 5);
       } else if (P.jump && this.hero === 'sayeh' && this.jumps < 2) {
-        this.vy = -270; this.jumps = 2; this.flip = 0.35; this.buffer = 0; Sound.play('jump'); game.dust(this.cx, this.y + this.h, 5);
+        this.vy = -335; this.jumps = 2; this.flip = 0.35; this.buffer = 0; Sound.play('jump'); game.dust(this.cx, this.y + this.h, 5);
       }
-      if (!I.jump && this.vy < -120 && !this.wall) this.vy = -120;
+      if (!I.jump && this.vy < -150 && !this.wall) this.vy = -150;
       if (this.hero === 'shoale' && I.jump && this.vy > 35 && !this.onGround) {
         this.vy = 35; game.particle(this.cx - this.dir * 8, this.y + 17, rand(-12, 12), rand(60, 120), pick(['#ffd24a', '#ff7a1e']), 0.18, 3, 0);
       }
@@ -79,9 +79,10 @@ class Player extends Body {
     }
     const wasAir = !this.onGround, fallV = this.vy, wasClimbing = this.climbing;
     this.move(w, dt);
-    if (wasAir && this.onGround && fallV > 190) { this.landT = 0.1; game.dust(this.cx, this.y + this.h, 7); if (fallV > 330) game.shake(2); }
+    if (wasAir && this.onGround && fallV > 230) { this.landT = 0.1; game.dust(this.cx, this.y + this.h, 7); if (fallV > 400) game.shake(3); }
     if (wasClimbing && this.onGround && I.down && !ladderBelow) this.climbing = false;
-    this.anim += (this.climbing ? Math.abs(this.vy) * 0.07 : Math.abs(this.vx) * 0.085) * dt;
+    this.anim += (this.climbing ? Math.abs(this.vy) * 0.08 : Math.abs(this.vx) * 0.12) * dt;
+    if (this.onGround && move && (this.anim | 0) % 2 === 0 && Math.random() < 0.2) game.dust(this.cx - this.dir * 5, this.y + this.h, 1);
 
     if (I.fire && this.cool <= 0) this.shoot(game, H);
     if (P.special) this.useSpecial(game, H);
@@ -101,20 +102,20 @@ class Player extends Body {
     const sx = game.world.solidAt(x, y) ? this.cx + d * 4 : x;
     const flash = (len, size) => { if (!game.world.solidAt(this.cx + d * 8, y)) game.muzzle(this.cx + d * len, y, d, size); };
     if (this.hero === 'raad') {
-      add(new Bullet(sx, y + rand(-1.5, 1.5), d * 440, rand(-16, 16))); flash(27, 7); game.shell(this.cx + d * 6, y - 2, d); Sound.play('shoot');
+      add(new Bullet(sx, y + rand(-1.5, 1.5), d * 580, rand(-20, 20))); flash(27, 7); game.shell(this.cx + d * 6, y - 2, d); Sound.play('shoot');
     } else if (this.hero === 'kooh') {
-      for (let i = -3; i <= 3; i++) add(new Bullet(sx, y, d * rand(320, 430), i * 40, { life: 0.23, dig: 1.5 }));
+      for (let i = -3; i <= 3; i++) add(new Bullet(sx, y, d * rand(420, 560), i * 52, { life: 0.23, dig: 1.5 }));
       flash(27, 13); game.shell(this.cx, y - 2, d); game.smoke(this.cx + d * 24, y, 6); Sound.play('shotgun');
     } else if (this.hero === 'shoale') {
       add(new Bullet(sx, y, d * rand(200, 270), rand(-38, 38), { kind: 'flame', life: 0.45 })); Sound.play('flame');
     } else if (this.hero === 'tir') {
-      add(new Bullet(sx, y - 4, d * 285, 0, { kind: 'rocket', life: 1.4 })); flash(30, 12);
+      add(new Bullet(sx, y - 4, d * 360, 0, { kind: 'rocket', life: 1.4 })); flash(30, 12);
       for (let i = 0; i < 14; i++) game.particle(this.cx - d * 16, y - 4, -d * rand(60, 190), rand(-35, 35), pick(['#ffd24a', '#ff7a1e', '#bbb', '#888']), rand(0.15, 0.4), rand(2, 5), 0);
       Sound.play('rocket');
     } else if (this.hero === 'sayeh') {
       this.slashT = 0.18; this.slash(game, 3); Sound.play('knife');
     } else {
-      add(new Bullet(sx, y, d * 620, 0, { dmg: 6, dig: 3, pierce: 4, life: 0.8 })); flash(32, 10); game.shell(this.cx, y - 2, d); Sound.play('shotgun');
+      add(new Bullet(sx, y, d * 800, 0, { dmg: 6, dig: 3, pierce: 4, life: 0.8 })); flash(32, 10); game.shell(this.cx, y - 2, d); Sound.play('shotgun');
     }
   }
   // ضربهٔ شمشیر: دشمن، اشیا، گلولهٔ دشمن و زمین
@@ -123,6 +124,7 @@ class Player extends Body {
     for (const e of game.enemies) if (!e.dead && overlap(box, e)) e.hurt(dmg, d, game);
     for (const o of game.props) if (!o.dead && o.shootable && overlap(box, o)) o.hit(1, game);
     for (const b of game.bullets) if (!b.friendly && overlap(box, { x: b.x - 2, y: b.y - 2, w: 4, h: 4 })) { b.friendly = true; b.vx = -b.vx * 1.4; b.vy *= -1; Sound.play('hit'); }
+    game.burstCorpses(box, d);
     const tx = Math.floor((this.cx + d * 12) / D.TILE);
     for (const yy of [this.y + 3, this.y + this.h - 3]) game.world.damage(tx, Math.floor(yy / D.TILE), 1, game);
   }
@@ -138,7 +140,10 @@ class Player extends Body {
     const strong = this.hero === 'kooh';
     const box = { x: this.dir > 0 ? this.x + this.w : this.x - 17, y: this.y, w: 17, h: this.h };
     for (const e of game.enemies) if (!e.dead && overlap(box, e)) { e.hurt(strong ? 8 : 3, this.dir, game); game.shake(2); }
-    for (const o of game.props) if (!o.dead && o.shootable && overlap(box, o)) o.hit(1, game);
+    for (const o of game.props) if (!o.dead && o.shootable && overlap(box, o)) {
+      if (o.kind === 'propane') o.push(this.dir, game); else o.hit(1, game);      // لگد به کپسول
+    }
+    game.burstCorpses(box, this.dir);
     const w = game.world, dmg = strong ? 3 : 1;
     if (Input.state.down) w.damage(Math.floor(this.cx / D.TILE), Math.floor((this.y + this.h + 4) / D.TILE), dmg, game);
     else {
@@ -162,10 +167,10 @@ class Player extends Body {
     else if (this.landT > 0) g.scale(1.12, 0.9);
     // لگد: تنه کمی به عقب خم می‌شود
     if (this.kick > 2) { g.translate(-this.kick * 0.35, 0); g.rotate(-this.kick * 0.016); }
-    g.drawImage(Sprites.man(this.hero, pose), -14, -29);
+    g.drawImage(Sprites.man(this.hero, pose), -18, -33);
 
     const bob = pose === 'land' ? 3 : (pose === 'run1' || pose === 'run3' || pose === 'idle1') ? 1 : 0;
-    g.translate(-4, -13 + bob);                    // شانه
+    g.translate(-4, -15 + bob);                    // شانه
     if (this.knifeT > 0) {
       const t = 1 - this.knifeT / 0.26;            // ۰ تا ۱: عقب‌بردن، ضربه، برگشت
       const a = t < 0.25 ? -2.2 * (t / 0.25) : t < 0.6 ? -2.2 + 3.1 * ((t - 0.25) / 0.35) : 0.9 * (1 - (t - 0.6) / 0.4);
@@ -174,7 +179,7 @@ class Player extends Body {
         g.beginPath(); g.arc(2, 0, 17, -1.3, a + 0.2); g.stroke();
       }
       g.rotate(a);
-      g.drawImage(Sprites.arm('hostage'), -8, -8, 40, 18);
+      g.drawImage(Sprites.arm('hostage'), -8, -8);
       if (!this.throwing) { g.rotate(-0.1); g.drawImage(Sprites.knife(), 0, 5); }
     } else if (this.slashT > 0) {
       const a = -2 + 3 * (1 - Math.max(0, this.slashT) / 0.18);
@@ -189,7 +194,7 @@ class Player extends Body {
     }
     g.restore();
     g.fillStyle = '#ffe14a';
-    const x = Math.round(this.cx), y = Math.round(this.y) - 13;
+    const x = Math.round(this.cx), y = Math.round(this.y) - 18;
     g.fillRect(x - 3, y, 7, 2); g.fillRect(x - 1, y + 2, 3, 2);
   }
 }

@@ -25,7 +25,7 @@ function buildLevel1() {
   // ۱) ساحل شروع
   ground(0, 26, 17);
   add('start', 3, 17);
-  add('crate', 9, 17); add('crate', 10, 17);
+  add('crate', 9, 17); add('crate', 10, 17); add('propane', 13, 17);
   add('grunt', 18, 17); add('cage', 22, 17);
 
   // ۲) تپه و اولین برج

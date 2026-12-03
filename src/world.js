@@ -12,6 +12,7 @@ class World {
     this.ladders = new Uint8Array(w * h);
     this.falling = [];
     this.dirty = new Set();                // خانه‌هایی که باید پایداری‌شان بررسی شود
+    this.stains = new Map();               // لکه‌های خون روی هر خانه
   }
   i(x, y) { return y * this.w + x; }
   inside(x, y) { return x >= 0 && y >= 0 && x < this.w && y < this.h; }
@@ -49,11 +50,20 @@ class World {
   destroy(tx, ty, game) {
     const i = this.i(tx, ty), t = this.tiles[i];
     if (t === T.EMPTY || t === T.STEEL) return;
-    this.tiles[i] = T.EMPTY;
+    this.tiles[i] = T.EMPTY; this.stains.delete(i);
     if (!this.back[i] && (t === T.DIRT || t === T.STONE)) this.back[i] = 1;
     const col = { 1: ['#4a422c', '#2a2418'], 2: ['#7b7c59', '#45462f'], 4: ['#8a5d34', '#3d2713'], 5: ['#d9a93f', '#8d641c'] }[t];
-    game.debris((tx + 0.5) * D.TILE, (ty + 0.5) * D.TILE, col, 4);
+    game.debris((tx + 0.5) * D.TILE, (ty + 0.5) * D.TILE, col, 9);
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) this.dirty.add(this.i(clamp(tx + dx, 0, this.w - 1), clamp(ty + dy, 0, this.h - 1)));
+  }
+
+  stain(px, py, color) {
+    const tx = Math.floor(px / D.TILE), ty = Math.floor(py / D.TILE);
+    if (!this.inside(tx, ty) || !this.tiles[this.i(tx, ty)]) return;
+    const i = this.i(tx, ty);
+    let list = this.stains.get(i);
+    if (!list) this.stains.set(i, list = []);
+    if (list.length < 14) list.push({ x: clamp(Math.floor(px) - tx * D.TILE, 0, 14), y: clamp(Math.floor(py) - ty * D.TILE, 0, 14), c: color });
   }
 
   // گروه متصل را پیدا می‌کند؛ اگر به کف، فولاد یا توده‌ای بزرگ وصل نباشد می‌ریزد
@@ -77,7 +87,7 @@ class World {
       for (const i of group) checked.add(i);
       if (anchored) continue;
       const cells = group.map(i => ({ x: i % this.w, y: (i / this.w) | 0, t: this.tiles[i] }));
-      for (const i of group) this.tiles[i] = T.EMPTY;
+      for (const i of group) { this.tiles[i] = T.EMPTY; this.stains.delete(i); }
       this.falling.push({ cells, off: 0, vy: 0, delay: 0.22 });
     }
     this.dirty.clear();
@@ -103,7 +113,8 @@ class World {
       if (landed) {
         for (const c of f.cells) if (this.inside(c.x, c.y)) this.set(c.x, c.y, c.t);
         this.falling.splice(n, 1);
-        game.shake(3); Sound.play('dig');
+        game.shake(Math.min(7, 2 + f.cells.length / 5)); Sound.play(f.cells.length > 8 ? 'boom' : 'dig');
+        for (const c of f.cells) if (Math.random() < 0.5) game.dust((c.x + 0.5) * D.TILE, (c.y + 1) * D.TILE, 3);
       }
     }
   }

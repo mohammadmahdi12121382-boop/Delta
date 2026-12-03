@@ -8,7 +8,7 @@ class Game {
     this.level = level; this.world = level.world;
     Object.assign(this, {
       enemies: [], props: [], bullets: [], grenades: [], particles: [], bombs: [], pending: [], strikes: [],
-      corpses: [], score: 0, kills: 0, lives: 3, rescued: 0, totalCages: 0, shakeAmt: 0, msg: '', msgT: 0, respawnT: 0,
+      corpses: [], freeze: 0, fires: [], score: 0, kills: 0, lives: 3, rescued: 0, totalCages: 0, shakeAmt: 0, msg: '', msgT: 0, respawnT: 0,
       boss: null, chopper: null, endT: 0, elapsed: 0,
     });
     for (const t of level.things) {
@@ -39,7 +39,7 @@ class Game {
 
   playerDied() {
     this.lives--; this.shake(5);
-    this.respawnT = 1.6;
+    this.respawnT = 1.1;
   }
   respawn() {
     if (this.lives <= 0) { this.state = 'over'; this.stateT = 0; return; }
@@ -59,26 +59,40 @@ class Game {
   }
 
   explode(x, y, r, safe) {   // safe: به بازیکن آسیب نمی‌زند
-    Sound.play('boom'); this.shake(r / 8);
+    Sound.play('boom'); this.shake(r / 6);
+    if (r >= 36) this.freeze = Math.max(this.freeze, 0.05);
     const S = D.TILE, w = this.world;
     for (let ty = Math.floor((y - r) / S); ty <= Math.floor((y + r) / S); ty++)
       for (let tx = Math.floor((x - r) / S); tx <= Math.floor((x + r) / S); tx++)
         if (Math.hypot((tx + 0.5) * S - x, (ty + 0.5) * S - y) < r) w.damage(tx, ty, 4, this);
     const near = o => Math.hypot(o.cx - x, o.cy - y) < r + 6;
+    this.blasting = true;
     for (const e of this.enemies) if (!e.dead && e !== this.boss && near(e)) e.hurt(8, sign(e.cx - x), this);
+    this.blasting = false;
     // آسیب انفجار به رئیس
     const b = this.boss;
     if (b && !b.dead && b.dying < 0 && x > b.x - r * 0.6 && x < b.x + b.w + r * 0.6 && y > b.y - r * 0.6 && y < b.y + b.h + r * 0.6) b.hurt(9, 0, this);
-    for (const o of this.props) if (!o.dead && o.shootable && near(o)) o.hit(5, this);
+    for (const o of this.props) if (!o.dead && o.shootable && near(o)) {
+      o.hit(5, this);
+      if (o.kind === 'barrel' && o.fuse >= 0) o.fuse = Math.min(o.fuse, rand(0.1, 0.22));   // زنجیرهٔ انفجار
+    }
     const p = this.player;
     if (!safe && !p.dead && Math.hypot(p.cx - x, p.cy - y) < r * 0.95) p.hurt(this);
-    for (const c of this.corpses) if (near(c)) { c.vx += sign(c.cx - x) * 140; c.vy = -rand(180, 320); }
+    this.burstCorpses({ x: x - r * 0.8, y: y - r * 0.8, w: r * 1.6, h: r * 1.6 }, 1);
     for (let i = 0; i < r * 0.9; i++) {
       const a = rand(0, 6.28), s = rand(20, r * 3);
       this.particle(x + Math.cos(a) * 4, y + Math.sin(a) * 4, Math.cos(a) * s, Math.sin(a) * s - 20,
         pick(['#fff3a0', '#ffb020', '#ff6a14', '#c2361a', '#8d8a85', '#55524e']), rand(0.2, 0.6), rand(3, 8), 40);
     }
     this.particles.push({ flash: true, x, y, r: r * 0.7, life: 0.08, max: 0.08 });
+    this.particles.push({ ring: true, x, y, r: r * 1.3, life: 0.2, max: 0.2 });
+    this.smoke(x, y, Math.round(r / 5));
+    // آتشی که چند ثانیه روی زمین می‌ماند
+    for (let i = 0; i < r / 12; i++) {
+      const fx = x + rand(-r, r) * 0.8;
+      for (let fy = y - 8; fy < y + r; fy += 4) if (w.solidAt(fx, fy) && !w.solidAt(fx, fy - 4)) { this.fires.push({ x: fx, y: fy - (fy % D.TILE), life: rand(1, 2.6) }); break; }
+    }
+    if (this.fires.length > 40) this.fires.splice(0, this.fires.length - 40);
   }
 
   crush(box, vy) {
@@ -90,20 +104,67 @@ class Game {
   }
 
   particle(x, y, vx, vy, color, life, size, grav) {
-    if (this.particles.length < 700) this.particles.push({ x, y, vx, vy, color, life, max: life, size, grav });
+    if (this.particles.length < 900) this.particles.push({ x, y, vx, vy, color, life, max: life, size, grav });
   }
   debris(x, y, colors, n) { for (let i = 0; i < n; i++) this.particle(x + rand(-6, 6), y + rand(-6, 6), rand(-80, 80), rand(-150, 20), pick(colors), rand(0.4, 0.9), irand(2, 4), 600); }
-  blood(x, y, dir, n) { for (let i = 0; i < n; i++) this.particle(x, y, dir * rand(20, 120) + rand(-30, 30), rand(-100, 30), pick(['#c01818', '#8a0e0e']), rand(0.3, 0.7), 2, 600); }
+  blood(x, y, dir, n) {
+    for (let i = 0; i < n * 2; i++) {
+      if (this.particles.length >= 900) break;
+      const life = rand(0.4, 1.1);
+      this.particles.push({ x, y: y + rand(-4, 4), vx: dir * rand(20, 190) + rand(-50, 50), vy: rand(-220, 40), color: pick(['#d81c1c', '#b01212', '#7e0a0a']), life, max: life, size: pick([1, 2, 2, 3]), grav: 700, blood: true });
+    }
+  }
+  // بدن به تکه‌های کوچکِ همان پیکسل‌های خودش تقسیم می‌شود
+  gib(body, kind, dir, burnt) {
+    const img = Sprites.man(kind, 'idle0');
+    const data = img.getContext('2d').getImageData(0, 0, img.width, img.height).data;
+    for (let sy = 0; sy < img.height; sy += 3) for (let sx = 0; sx < img.width; sx += 3) {
+      const k = ((sy + 1) * img.width + sx + 1) * 4;
+      if (data[k + 3] < 200 || this.particles.length >= 900) continue;
+      const meat = Math.random() < (burnt ? 0.1 : 0.28), life = rand(0.7, 1.8);
+      this.particles.push({
+        x: body.cx + sx - 18, y: body.y + body.h + sy - 33, vx: dir * rand(10, 130) + (sx - 18) * rand(3, 9), vy: (sy - 24) * rand(3, 9) - rand(60, 200),
+        color: meat ? pick(['#c41414', '#8a0c0c']) : burnt ? pick(['#1a1410', '#2e241c', '#45342a']) : `rgb(${data[k]},${data[k + 1]},${data[k + 2]})`, life, max: life, size: 3, grav: 700, blood: meat,
+      });
+    }
+  }
   gore(x, y, dir) { this.blood(x, y, dir, 16); this.debris(x, y, ['#c01818', '#6a4a30', '#3a3526'], 7); }
   muzzle(x, y, dir = 1, size = 7) { this.particles.push({ muzzle: true, x, y, dir, size, life: 0.05, max: 0.05 }); }
   shell(x, y, dir) { this.particle(x, y, -dir * rand(30, 80), rand(-170, -90), '#e8b83a', 0.9, 2, 600); }
   dust(x, y, n) { for (let i = 0; i < n; i++) this.particle(x + rand(-6, 6), y - 1, rand(-45, 45), rand(-30, -4), '#b8a888', rand(0.15, 0.4), rand(2, 4), 40); }
   smoke(x, y, n) { for (let i = 0; i < n; i++) this.particle(x, y, rand(-30, 30), rand(-35, 5), '#bdbab2', rand(0.2, 0.5), rand(3, 6), 40); }
-  corpse(body, kind, dir) {
-    if (this.corpses.length > 14) this.corpses.shift();
+  corpse(body, kind, dir, burnt) {
+    if (this.corpses.length >= 40) this.corpses.shift();
     const c = new Body(body.x, body.y, body.w, body.h);
-    Object.assign(c, { kind, dir: -(dir || 1), vx: (dir || rand(-1, 1)) * rand(80, 170), vy: -rand(140, 260), angle: 0, spin: (dir || 1) * rand(5, 11), life: 3.5 });
+    Object.assign(c, { kind, burnt, dir: -(dir || 1), vx: (dir || rand(-1, 1)) * rand(80, 170), vy: -rand(140, 260), angle: 0, spin: (dir || 1) * rand(5, 11), age: 0, lying: false });
     this.corpses.push(c);
+  }
+  // جنازه با تیر، ضربه یا انفجار می‌ترکد
+  burstCorpses(box, dir) {
+    for (const c of this.corpses) if (!c.dead && c.age > 0.2 && overlap(box, c)) {
+      c.dead = true; this.gib(c, c.kind, dir || 1, c.burnt); this.blood(c.cx, c.cy, dir || 1, 10); Sound.play('hit');
+    }
+  }
+  updateCorpses(dt) {
+    for (const c of this.corpses) {
+      c.age += dt; c.fall(dt);
+      const vx = c.vx, vy = c.vy;
+      c.move(this.world, dt);
+      if (c.hitWall) c.vx = -vx * 0.4;
+      if (c.onGround) {
+        c.vx *= 0.8;
+        if (vy > 160) c.vy = -vy * 0.3;
+        else if (!c.lying) {                       // روی زمین دراز می‌شود
+          const bottom = c.y + c.h, nx = c.cx - 11;
+          if (!this.world.rectSolid(nx, bottom - 8, 22, 8)) { c.x = nx; c.y = bottom - 8; c.w = 22; c.h = 8; }
+          c.lying = true; c.angle = -Math.PI / 2;
+        }
+      }
+      if (!c.lying) c.angle += c.spin * dt;
+      if (c.burnt && c.age < 3 && Math.random() < 0.25) this.particle(c.cx + rand(-8, 8), c.cy, rand(-8, 8), rand(-45, -15), pick(['#ff8a1e', '#ffd24a', '#555']), rand(0.2, 0.5), 3, 0);
+      if (c.y > this.world.h * D.TILE) c.dead = true;
+    }
+    this.corpses = this.corpses.filter(c => !c.dead);
   }
 
   airstrike(x) {
@@ -118,6 +179,8 @@ class Game {
     // اگر زیر نردبان خالی شده باشد، سکوی نجات ساخته می‌شود
     for (let tx = 219; tx <= 225; tx++) this.world.set(tx, 18, T.STEEL);
     for (let tx = 220; tx <= 224; tx++) for (let ty = 14; ty < 18; ty++) this.world.set(tx, ty, T.EMPTY);
+    const p = this.player;
+    if (!p.dead && this.world.rectSolid(p.x, p.y, p.w, p.h)) { p.y = 18 * D.TILE - p.h; p.vy = 0; }
   }
 
   update(dt) {
@@ -131,6 +194,8 @@ class Game {
       return;
     }
     if (P.pauseKey) { this.state = 'pause'; return; }
+    // مکث بسیار کوتاه روی انفجارهای بزرگ تا ضربه حس شود
+    if (this.freeze > 0) { this.freeze -= dt; return; }
 
     this.msgT -= dt; this.elapsed += dt;
     const p = this.player;
@@ -159,15 +224,14 @@ class Game {
     for (const q of this.pending) { q.t -= dt; if (q.t <= 0) { q.dead = true; this.explode(q.x, q.y, q.r, false); } }
     this.world.update(dt, this);
     this.updateParticles(dt);
-    for (const c of this.corpses) {
-      c.life -= dt; c.fall(dt);
-      const vx = c.vx, vy = c.vy;
-      c.move(this.world, dt);
-      if (c.hitWall) c.vx = -vx * 0.4;
-      if (c.onGround) { c.vx *= 0.8; if (vy > 120) c.vy = -vy * 0.3; c.spin = 0; c.angle = -Math.PI / 2; }
-      c.angle += c.spin * dt;
+    this.updateCorpses(dt);
+    for (const f of this.fires) {
+      f.life -= dt;
+      if (!this.world.solidAt(f.x, f.y + 2)) f.life = 0;
+      for (const e of this.enemies) if (e instanceof Enemy && !e.dead && overlap({ x: f.x - 5, y: f.y - 8, w: 10, h: 8 }, e)) e.ignite(this);
+      if (Math.random() < 0.35) this.particle(f.x + rand(-4, 4), f.y - 2, rand(-8, 8), rand(-55, -20), pick(['#ffd24a', '#ff8a1e', '#d8401a']), rand(0.2, 0.45), rand(2, 4), 0);
     }
-    this.corpses = this.corpses.filter(c => c.life > 0);
+    this.fires = this.fires.filter(f => f.life > 0);
     for (const k of ['enemies', 'props', 'bullets', 'grenades', 'bombs', 'strikes', 'pending']) this[k] = this[k].filter(o => !o.dead);
 
     // هلیکوپتر نجات
@@ -186,8 +250,8 @@ class Game {
     // دوربین
     if (!p.dead && this.state === 'play') {
       const tx = p.cx - D.viewW * 0.45 + p.dir * 36, ty = p.cy - D.VIEW_H * 0.55;
-      this.camX += (tx - this.camX) * Math.min(1, dt * 6);
-      this.camY += (ty - this.camY) * Math.min(1, dt * 5);
+      this.camX += (tx - this.camX) * Math.min(1, dt * 9);
+      this.camY += (ty - this.camY) * Math.min(1, dt * 8);
     }
     this.camX = clamp(this.camX, 0, this.world.w * D.TILE - D.viewW);
     this.camY = clamp(this.camY, -16, this.world.h * D.TILE - D.VIEW_H);
@@ -197,9 +261,14 @@ class Game {
   updateParticles(dt) {
     for (const q of this.particles) {
       q.life -= dt;
-      if (q.flash || q.muzzle) continue;
+      if (q.flash || q.muzzle || q.ring) continue;
       q.vy += q.grav * dt; q.x += q.vx * dt; q.y += q.vy * dt;
-      if (q.grav > 300 && this.world.solidAt(q.x, q.y)) { q.vx = 0; q.vy = 0; q.grav = 0; q.y = Math.floor(q.y / D.TILE) * D.TILE - 1; }
+      if (q.grav > 300 && this.world.solidAt(q.x, q.y)) {
+        if (q.blood) { this.world.stain(q.x, q.y, q.color); q.life = 0; continue; }
+        const side = !this.world.solidAt(q.x - q.vx * dt, q.y);
+        if (side) { q.x -= q.vx * dt; q.vx *= -0.35; }
+        else { q.y -= q.vy * dt; q.vy = q.vy > 70 ? -q.vy * 0.35 : 0; q.vx *= 0.6; if (!q.vy) { q.vx = 0; q.grav = 0; } }
+      }
     }
     this.particles = this.particles.filter(q => q.life > 0);
   }
@@ -213,9 +282,9 @@ class Game {
     Render.terrain(g, this.world, cx, cy);
     Render.decor(g, this.world, this.level.decor, cx);
     for (const c of this.corpses) {
-      if (c.life < 1 && (c.life * 12 | 0) % 2) continue;
-      g.save(); g.translate(Math.round(c.cx), Math.round(c.onGround ? c.y + c.h - 5 : c.cy)); g.scale(c.dir, 1); g.rotate(c.angle * c.dir);
-      g.drawImage(Sprites.man(c.kind, 'fall'), -14, -17); g.restore();
+      g.save(); g.translate(Math.round(c.cx), Math.round(c.lying ? c.y + c.h - 7 : c.cy)); g.scale(c.dir, 1); g.rotate(c.angle * c.dir);
+      if (c.burnt) g.filter = 'brightness(.28)';
+      g.drawImage(Sprites.man(c.kind, 'fall'), -18, -20); g.restore();
     }
     const vis = o => o.x < cx + D.viewW + 40 && o.x + (o.w || 0) > cx - 40;
     for (const o of this.props) if (vis(o)) o.draw(g, this.time);
@@ -233,12 +302,19 @@ class Game {
         g.fillStyle = '#fff6c0'; g.fillRect(q.x - z / 4, q.y - z / 4, z / 2 + 1, z / 2 + 1);
         continue;
       }
+      if (q.ring) {
+        const k = q.life / q.max;
+        g.strokeStyle = `rgba(255,240,200,${k})`; g.lineWidth = 1 + k * 3;
+        g.beginPath(); g.arc(q.x, q.y, q.r * (1 - k * 0.8), 0, 6.3); g.stroke(); continue;
+      }
       if (q.flash) { g.fillStyle = 'rgba(255,250,220,.85)'; g.beginPath(); g.arc(q.x, q.y, q.r, 0, 6.3); g.fill(); continue; }
       g.fillStyle = q.color;
       const s = q.grav === 40 ? q.size * (q.life / q.max) + 1 : q.size;
       g.fillRect(Math.round(q.x - s / 2), Math.round(q.y - s / 2), Math.ceil(s), Math.ceil(s));
     }
     g.restore();
+    // باران از دهکدهٔ دشمن به بعد، کم‌کم شدید می‌شود
+    Render.rain(g, clamp((cx + D.viewW / 2 - 126 * D.TILE) / (14 * D.TILE), 0, 1), this.time, cx);
     if (!['title', 'heroes', 'update'].includes(this.state)) Render.hud(g, this);
     this.overlay(g);
   }

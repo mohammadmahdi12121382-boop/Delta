@@ -31,7 +31,7 @@ class Body {
     }
     if (!this.onGround && this.vy >= 0 && world.rectSolid(this.x, this.y + 1, this.w, this.h)) this.onGround = true;
   }
-  fall(dt) { this.vy = Math.min(this.vy + D.GRAVITY * dt, 420); }
+  fall(dt) { this.vy = Math.min(this.vy + D.GRAVITY * dt, 500); }
 }
 
 class Bullet {
@@ -52,11 +52,13 @@ class Bullet {
   collide(game) {
     const w = game.world;
     const box = { x: this.x - 2, y: this.y - 2, w: 4, h: 4 };
+    if (this.friendly && this.kind !== 'flame') game.burstCorpses(box, sign(this.vx));   // تیر از جنازه رد می‌شود
     if (this.friendly) {
       for (const e of game.enemies) {
         if (e.dead || !overlap(box, e) || (this.hitSet && this.hitSet.has(e))) continue;
         if (this.kind === 'rocket') return this.blow(game);
-        e.hurt(this.dmg, sign(this.vx), game);
+        if (this.kind === 'flame' && e instanceof Enemy) e.ignite(game);
+        else e.hurt(this.dmg, sign(this.vx), game);
         if (this.kind === 'flame' || this.pierce > 0) { this.pierce--; (this.hitSet || (this.hitSet = new Set())).add(e); continue; }
         this.dead = true; return;
       }
@@ -87,12 +89,20 @@ class Bullet {
       const s = 3 + (0.45 - this.life) * 14;
       g.fillStyle = this.life > 0.28 ? '#fff0a0' : this.life > 0.14 ? '#ff9a1e' : '#c2361a';
       g.fillRect(this.x - s / 2, this.y - s / 2, s, s);
-    } else if (this.kind === 'rocket') {
-      g.fillStyle = '#3b4a2a'; g.fillRect(this.x - 5, this.y - 2, 10, 4);
-      g.fillStyle = '#ff9a1e'; g.fillRect(this.x - sign(this.vx) * 8 - 2, this.y - 1, 4, 2);
     } else {
-      g.fillStyle = this.friendly ? '#fff3b0' : '#ff7048';
-      g.fillRect(this.x - 4, this.y - 1, 8, 2);
+      g.save(); g.translate(this.x, this.y); g.rotate(Math.atan2(this.vy, this.vx));
+      const r = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+      if (this.kind === 'rocket') {
+        const f = Math.random() * 4;
+        r(-16 - f, -2, 9 + f, 4, '#ff7a1e'); r(-11, -1, 4, 2, '#fff3a0');
+        r(-7, -3, 13, 6, '#52703a'); r(-7, -3, 13, 2, '#85a85a'); r(6, -2, 3, 4, '#c0342a'); r(9, -1, 2, 2, '#ff8a6a'); r(-8, -5, 3, 10, '#2e4020'); r(-1, -3, 2, 6, '#1c1e1c');
+      } else if (this.friendly) {
+        const long = this.pierce !== undefined ? 22 : 10;
+        r(-long - 5, -0.5, long, 1, 'rgba(255,140,30,.45)'); r(-8, -1, 6, 2, '#ff9a1e'); r(-3, -2, 7, 4, '#ffd84a'); r(0, -1, 5, 2, '#fffbe0');
+      } else {
+        r(-11, -0.5, 8, 1, 'rgba(255,70,40,.5)'); r(-3, -2, 6, 4, '#e8341c'); r(-1, -1, 4, 2, '#ffd0a0');
+      }
+      g.restore();
     }
   }
 }
@@ -100,7 +110,7 @@ class Bullet {
 class Grenade extends Body {
   constructor(x, y, dir, kind) {
     super(x, y, 6, 6);
-    this.vx = dir * (kind === 'dynamite' ? 120 : 180); this.vy = -190; this.fuse = kind === 'dynamite' ? 1.5 : kind === 'firebomb' ? 2 : 1.0;
+    this.vx = dir * (kind === 'dynamite' ? 120 : 180); this.vy = -235; this.fuse = kind === 'dynamite' ? 1.5 : kind === 'firebomb' ? 2 : 1.0;
     this.kind = kind;
   }
   update(dt, game) {
@@ -140,7 +150,35 @@ class Prop extends Body {
     else if (this.kind === 'barrel') { if (this.fuse < 0) { this.fuse = 0.4; Sound.play('hiss'); } }
     else if (!this.flying) { this.flying = true; this.fuse = 1.1; this.vy = -60; Sound.play('hiss'); }
   }
+  push(dir, game) {
+    if (this.kind !== 'propane' || this.flying || this.tip || this.dead) return;
+    this.tip = { dir, t: 0 }; this.vx = dir * 95; this.vy = -120; Sound.play('hit');
+  }
+  updateTipped(dt, game) {
+    const T_ = this.tip;
+    T_.t += dt;
+    if (T_.t >= 0.3 && !T_.flat) {                    // خوابید: ابعاد افقی می‌شود
+      T_.flat = true;
+      const bottom = this.y + this.h, nx = this.cx - 10;
+      if (!game.world.rectSolid(nx, bottom - 14, 20, 14)) { this.x = nx; this.y = bottom - 14; this.w = 20; this.h = 14; }
+    }
+    if (T_.t < 0.8) {
+      this.fall(dt); this.move(game.world, dt);
+      if (this.onGround) this.vx *= 1 - 3 * dt;
+      if (T_.t > 0.45) { if (!T_.lit) { T_.lit = true; Sound.play('hiss'); } game.particle(this.cx - T_.dir * 11, this.cy, -T_.dir * rand(30, 90), rand(-20, 20), pick(['#ffdd55', '#ff8a1e']), 0.15, 3, 0); }
+    } else {
+      this.vx = T_.dir * Math.min(340, 120 + (T_.t - 0.8) * 600); this.vy = 0;
+      this.move(game.world, dt);
+      for (let i = 0; i < 2; i++) game.particle(this.cx - T_.dir * 11, this.cy, -T_.dir * rand(80, 200), rand(-30, 30), pick(['#fff3a0', '#ff8a1e', '#ccc']), 0.25, 4, 0);
+      const struck = game.enemies.some(e => !e.dead && overlap(this, e));
+      if (this.hitWall || struck || T_.t > 2.2) { this.dead = true; game.explode(this.cx, this.cy, 54, false); }
+    }
+    if (this.y > game.world.h * D.TILE) this.dead = true;
+  }
   update(dt, game) {
+    if (this.tip) return this.updateTipped(dt, game);
+    const p = game.player;
+    if (!p.dead && overlap(this, p) && Math.abs(p.vx) > 40 && sign(this.cx - p.cx) === sign(p.vx)) this.push(sign(p.vx), game);
     if (this.flying) {
       this.vy -= 380 * dt; this.vx += rand(-300, 300) * dt;
       const before = this.vy;
@@ -151,7 +189,7 @@ class Prop extends Body {
       this.fall(dt);
       const v = this.vy;
       this.move(game.world, dt);
-      if (this.onGround && v > 300) this.hit(9, game);
+      if (this.onGround && v > 390) this.hit(9, game);
     }
     if (this.fuse >= 0) {
       this.fuse -= dt;
@@ -162,6 +200,11 @@ class Prop extends Body {
   draw(g) {
     const blink = this.kind === 'barrel' && this.fuse >= 0 && (this.fuse * 20 | 0) % 2;
     if (blink) g.filter = 'brightness(2.6)';
+    if (this.tip) {
+      const angle = this.tip.dir * Math.min(1, this.tip.t / 0.3) * Math.PI / 2;
+      g.save(); g.translate(Math.round(this.cx), Math.round(this.cy)); g.rotate(angle); g.drawImage(Sprites.propane(), -7, -10); g.restore();
+      return;
+    }
     g.drawImage(Sprites[this.kind](), Math.round(this.x), Math.round(this.y));
     g.filter = 'none';
   }
@@ -184,8 +227,8 @@ class Cage extends Body {
   draw(g) {
     const x = Math.round(this.x), y = Math.round(this.y);
     const wave = this.broken && (this.t * 5 | 0) % 2;
-    g.drawImage(Sprites.man('hostage', wave ? 'idle1' : 'idle0'), x, y + 3);
-    g.save(); g.translate(x + 11, y + 18);
+    g.drawImage(Sprites.man('hostage', wave ? 'idle1' : 'idle0'), x - 4, y - 1);
+    g.save(); g.translate(x + 11, y + 17);
     if (this.broken) g.rotate(wave ? -2.1 : -1.5);
     g.drawImage(Sprites.arm('hostage'), -8, -8);
     g.restore();

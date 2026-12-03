@@ -1,7 +1,7 @@
 'use strict';
 /* دشمن‌ها: گشت‌زنی، هشدار «!»، حمله؛ و رئیس مرحله (هلیکوپتر زرهی) */
 const ENEMY_TYPES = {
-  grunt: { hp: 1, speed: 38, range: 190, rate: 1.4, windup: 0.45, score: 100 },
+  grunt: { hp: 1, speed: 38, range: 190, rate: 1.4, windup: 0.32, score: 100 },
   sniper: { hp: 1, speed: 0, range: 300, rate: 2.2, windup: 0.8, score: 150 },
   heavy: { hp: 14, speed: 22, range: 180, rate: 2.0, windup: 0.6, score: 400 },
   bomber: { hp: 1, speed: 34, range: 150, rate: 0, windup: 0.4, score: 150 },
@@ -25,9 +25,34 @@ class Enemy extends Body {
   die(dir, game) {
     if (this.dead) return;
     this.dead = true; game.score += this.score; game.kills++;
-    if (this.kind !== 'bomber') game.corpse(this, this.kind, dir);
-    game.gore(this.cx, this.cy, dir);
+    // جنازه می‌ماند؛ فقط انفجار همان لحظه تکه‌تکه‌اش می‌کند
+    if (this.kind !== 'bomber' && !game.blasting) { game.corpse(this, this.kind, dir, this.burning > 0); game.blood(this.cx, this.cy, dir, 14); }
+    else game.gib(this, this.kind, dir);
+    game.freeze = Math.max(game.freeze, 0.025);
     if (this.kind === 'bomber') game.pending.push({ t: 0.1, x: this.cx, y: this.cy, r: 40 });
+  }
+  ignite(game) {
+    if (this.dead || this.burning > 0) return;
+    this.burning = this.kind === 'heavy' ? 3.5 : rand(1.8, 2.6);
+    this.burnTick = 0.5; this.dir = Math.random() < 0.5 ? -1 : 1; Sound.play('alert');
+  }
+  // دشمنِ آتش‌گرفته وحشت‌زده می‌دود، بقیه را هم آتش می‌زند و می‌سوزد
+  panic(dt, game) {
+    const w = game.world;
+    this.burning -= dt; this.burnTick -= dt; this.timer -= dt; this.flash -= dt;
+    if (this.timer <= 0 || this.hitWall) { this.dir *= -1; this.timer = rand(0.25, 0.8); }
+    this.vx = this.dir * 115;
+    if (this.onGround && Math.random() < 0.02) this.vy = -230;
+    this.fall(dt); this.move(w, dt);
+    this.anim += Math.abs(this.vx) * dt * 0.13;
+    for (let i = 0; i < 2; i++) game.particle(this.cx + rand(-7, 7), this.y + rand(0, this.h), rand(-10, 10), rand(-70, -20), pick(['#fff0a0', '#ffb020', '#ff6a14', '#c2361a']), rand(0.15, 0.4), rand(2, 5), 0);
+    for (const e of game.enemies) if (e !== this && e instanceof Enemy && !e.dead && overlap(this, e)) e.ignite(game);
+    if (this.kind === 'heavy' && this.burnTick <= 0) { this.burnTick = 0.5; this.hp -= 2; }
+    if (this.y > w.h * D.TILE) this.dead = true;
+    else if (this.burning <= 0 || this.hp <= 0) {
+      if (this.kind === 'heavy' && this.hp > 0) return;
+      this.burning = 0.01; this.die(this.dir, game);
+    }
   }
   alert() { if (this.state === 'idle') { this.state = 'alert'; this.timer = this.windup; Sound.play('alert'); } }
   sees(game) {
@@ -40,6 +65,7 @@ class Enemy extends Body {
     return true;
   }
   update(dt, game) {
+    if (this.burning > 0) return this.panic(dt, game);
     const p = game.player, w = game.world;
     this.flash -= dt; this.cool -= dt; this.timer -= dt; this.kick = Math.max(0, (this.kick || 0) - dt * 30);
     const dx = p.cx - this.cx;
@@ -60,7 +86,7 @@ class Enemy extends Body {
       else if (this.kind === 'bomber') {
         this.dir = sign(dx) || this.dir;
         this.walk(100, w, false);
-        if (this.hitWall && this.onGround) this.vy = -240;
+        if (this.hitWall && this.onGround) this.vy = -300;
         if (Math.hypot(dx, p.cy - this.cy) < 22 && this.fuse < 0) this.fuse = 0.35;
       } else {
         if (Math.abs(dx) > 110 && this.speed) this.walk(this.speed, w, true);
@@ -68,7 +94,7 @@ class Enemy extends Body {
         if (this.burst > 0 && this.cool <= 0) {
           this.burst--;
           this.cool = this.burst ? (this.kind === 'heavy' ? 0.09 : 0.14) : this.rate;
-          const sp = this.kind === 'sniper' ? 360 : 190;
+          const sp = this.kind === 'sniper' ? 430 : 240;
           const y = this.y + (this.kind === 'heavy' ? 16 : 12);
           this.kick = 4;
           const spread = this.kind === 'heavy' ? 28 : this.kind === 'sniper' ? 0 : 9;
@@ -81,7 +107,7 @@ class Enemy extends Body {
     this.fall(dt);
     const vy = this.vy;
     this.move(w, dt);
-    if (this.onGround && vy > 350) this.die(0, game);
+    if (this.onGround && vy > 450) this.die(0, game);
     if (this.y > w.h * D.TILE) this.dead = true;
     this.anim += Math.abs(this.vx) * dt * 0.09;
   }
@@ -99,14 +125,15 @@ class Enemy extends Body {
     const pose = poseOf(this, this.anim, false, 0, 0);
     g.save();
     g.translate(Math.round(this.cx), Math.round(this.y + this.h));
-    const s = heavy ? 1.25 : 1;
+    const s = heavy ? 1.2 : 1;
     g.scale(this.dir * s, s);
     if (this.flash > 0) g.filter = 'brightness(3)';
-    g.drawImage(Sprites.man(this.kind, pose), -14, -29);
-    if (this.kind !== 'bomber') g.drawImage(Sprites.arm(this.kind), -12 - (this.kick || 0), -21);
+    else if (this.burning > 0) g.filter = 'brightness(.55) sepia(1) saturate(4)';
+    g.drawImage(Sprites.man(this.kind, pose), -18, -33);
+    if (this.kind !== 'bomber' && !(this.burning > 0)) g.drawImage(Sprites.arm(this.kind), -12 - (this.kick || 0), -23);
     g.restore();
-    if (this.state === 'alert' || this.fuse >= 0) {
-      const x = Math.round(this.cx), y = Math.round(this.y) - 20;
+    if ((this.state === 'alert' && !(this.burning > 0)) || this.fuse >= 0) {
+      const x = Math.round(this.cx), y = Math.round(this.y) - 28;
       g.fillStyle = '#fff'; g.fillRect(x - 7, y, 14, 14); g.fillRect(x - 2, y + 14, 3, 2);
       g.fillStyle = '#111'; g.fillRect(x - 1, y + 2, 3, 6); g.fillRect(x - 1, y + 10, 3, 2);
     }
