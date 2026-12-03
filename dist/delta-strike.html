@@ -1,0 +1,1529 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Delta Strike</title>
+<style>
+html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#000;touch-action:none;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
+#game{position:fixed;left:0;top:0;width:100%;height:100%;display:block;image-rendering:pixelated;touch-action:none}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<script>
+'use strict';
+/* هسته: ثابت‌ها و توابع کمکی مشترک */
+const D = {
+  TILE: 16,
+  VIEW_H: 240,          // ارتفاع منطقی صفحه به پیکسل
+  viewW: 427,           // با نسبت صفحهٔ گوشی تنظیم می‌شود
+  GRAVITY: 900,
+  STEP: 1 / 60,
+};
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const rand = (a, b) => a + Math.random() * (b - a);
+const irand = (a, b) => Math.floor(rand(a, b + 1));
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const sign = v => v < 0 ? -1 : v > 0 ? 1 : 0;
+const overlap = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+// عدد شبه‌تصادفی ثابت برای بافت‌ها
+const hash = (x, y) => { let h = (x * 374761393 + y * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+</script>
+<script>
+'use strict';
+/* صداها با WebAudio ساخته می‌شوند؛ هیچ فایل صوتی لازم نیست */
+const Sound = (() => {
+  let ac = null, master = null, noiseBuf = null, muted = false;
+  const last = {};
+  function unlock() {
+    if (!ac) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      ac = new AC();
+      master = ac.createGain(); master.gain.value = 0.35; master.connect(ac.destination);
+      noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+      const d = noiseBuf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    }
+    if (ac.state === 'suspended') ac.resume();
+  }
+  function env(vol, dur) {
+    const g = ac.createGain();
+    g.gain.setValueAtTime(vol, ac.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + dur);
+    g.connect(master); return g;
+  }
+  function noise(dur, vol, f0, f1) {
+    const s = ac.createBufferSource(); s.buffer = noiseBuf;
+    const f = ac.createBiquadFilter(); f.type = 'lowpass';
+    f.frequency.setValueAtTime(f0, ac.currentTime);
+    f.frequency.exponentialRampToValueAtTime(f1, ac.currentTime + dur);
+    s.connect(f); f.connect(env(vol, dur));
+    s.start(0, Math.random() * 0.4); s.stop(ac.currentTime + dur);
+  }
+  function tone(type, f0, f1, dur, vol, delay = 0) {
+    const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + delay;
+    o.type = type; o.frequency.setValueAtTime(f0, t);
+    o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g); g.connect(master); o.start(t); o.stop(t + dur);
+  }
+  const fx = {
+    shoot: () => { noise(0.09, 0.5, 4000, 300); tone('square', 220, 60, 0.07, 0.25); },
+    shotgun: () => noise(0.22, 0.9, 3000, 120),
+    flame: () => noise(0.12, 0.25, 1200, 500),
+    rocket: () => noise(0.35, 0.5, 600, 2500),
+    enemyShot: () => noise(0.08, 0.25, 2500, 300),
+    boom: () => { noise(0.7, 1.2, 1500, 40); tone('sine', 110, 28, 0.5, 0.8); },
+    dig: () => noise(0.07, 0.3, 900, 200),
+    hit: () => noise(0.06, 0.35, 1800, 400),
+    jump: () => tone('square', 180, 380, 0.09, 0.12),
+    knife: () => noise(0.08, 0.3, 6000, 2000),
+    alert: () => tone('square', 700, 900, 0.1, 0.15),
+    rescue: () => [523, 659, 784, 1046].forEach((f, i) => tone('square', f, f, 0.12, 0.2, i * 0.08)),
+    flag: () => [392, 523, 659].forEach((f, i) => tone('triangle', f, f, 0.18, 0.35, i * 0.1)),
+    die: () => tone('sawtooth', 400, 50, 0.45, 0.3),
+    win: () => [523, 523, 523, 659, 784, 659, 784, 1046].forEach((f, i) => tone('square', f, f, 0.2, 0.2, i * 0.16)),
+    hiss: () => noise(0.5, 0.3, 7000, 3000),
+  };
+  return {
+    unlock,
+    play(name) {
+      if (!ac || muted || ac.state !== 'running') return;
+      const t = ac.currentTime;
+      if (last[name] && t - last[name] < 0.04) return;
+      last[name] = t; fx[name] && fx[name]();
+    },
+    toggle() { muted = !muted; return muted; },
+    get muted() { return muted; },
+  };
+})();
+</script>
+<script>
+'use strict';
+/* ورودی: دکمه‌های لمسی چندانگشتی + کیبورد */
+const Input = (() => {
+  const keys = {};
+  const touches = new Map();
+  const state = { left: false, right: false, up: false, down: false, jump: false, fire: false, special: false, knife: false };
+  const pressed = {};
+  let prev = {};
+  let taps = [];
+  let usingTouch = 'ontouchstart' in window;
+
+  const MAP = {
+    ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
+    ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down',
+    Space: 'jump', KeyK: 'jump', KeyZ: 'jump', KeyJ: 'fire', KeyX: 'fire',
+    KeyL: 'special', KeyC: 'special', KeyI: 'knife', KeyV: 'knife',
+  };
+
+  // جای دکمه‌ها در مختصات منطقی صفحه
+  function layout() {
+    const W = D.viewW, H = D.VIEW_H;
+    return {
+      pad: { x: 54, y: H - 54, r: 44 },
+      buttons: [
+        { id: 'fire', x: W - 36, y: H - 54, r: 24 },
+        { id: 'jump', x: W - 84, y: H - 28, r: 23 },
+        { id: 'knife', x: W - 88, y: H - 80, r: 18 },
+        { id: 'special', x: W - 40, y: H - 106, r: 18 },
+      ],
+      pause: { x: W / 2, y: 13, r: 13 },
+    };
+  }
+
+  function toLogical(e) {
+    return { x: e.clientX / window.innerWidth * D.viewW, y: e.clientY / window.innerHeight * D.VIEW_H };
+  }
+
+  function attach(canvas) {
+    window.addEventListener('keydown', e => {
+      Sound.unlock();
+      if (MAP[e.code]) { keys[MAP[e.code]] = true; e.preventDefault(); usingTouch = false; }
+      if (e.code === 'Escape' || e.code === 'KeyP') pressed.pauseKey = true;
+      if (e.code === 'Enter' || e.code === 'Space') pressed.confirm = true;
+    });
+    window.addEventListener('keyup', e => { if (MAP[e.code]) keys[MAP[e.code]] = false; });
+    window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; touches.clear(); });
+
+    canvas.addEventListener('pointerdown', e => {
+      e.preventDefault(); Sound.unlock();
+      if (e.pointerType !== 'mouse') usingTouch = true;
+      const p = toLogical(e), L = layout();
+      let role = null;
+      if (p.x < D.viewW * 0.42 && p.y > D.VIEW_H * 0.35) role = 'pad';
+      else if (p.x > D.viewW * 0.58 && p.y > D.VIEW_H * 0.35) role = 'btn';
+      touches.set(e.pointerId, { ...p, role });
+      taps.push(p);
+      if (Math.hypot(p.x - L.pause.x, p.y - L.pause.y) < L.pause.r + 6) pressed.pauseKey = true;
+      try { canvas.setPointerCapture(e.pointerId); } catch (_) { /* اختیاری */ }
+    });
+    canvas.addEventListener('pointermove', e => {
+      const t = touches.get(e.pointerId);
+      if (t) Object.assign(t, toLogical(e));
+    });
+    const end = e => touches.delete(e.pointerId);
+    canvas.addEventListener('pointerup', end);
+    canvas.addEventListener('pointercancel', end);
+    canvas.addEventListener('contextmenu', e => e.preventDefault());
+  }
+
+  function update() {
+    const L = layout();
+    for (const k in state) state[k] = !!keys[k];
+    for (const t of touches.values()) {
+      if (t.role === 'pad') {
+        const dx = t.x - L.pad.x, dy = t.y - L.pad.y;
+        if (dx < -10) state.left = true;
+        if (dx > 10) state.right = true;
+        if (dy < -20) state.up = true;
+        if (dy > 20) state.down = true;
+      } else if (t.role === 'btn') {
+        // نزدیک‌ترین دکمه، تا انگشت بتواند بین دکمه‌ها سُر بخورد
+        let best = null, bd = 1e9;
+        for (const b of L.buttons) {
+          const d = Math.hypot(t.x - b.x, t.y - b.y) - b.r;
+          if (d < bd) { bd = d; best = b; }
+        }
+        if (bd < 16) state[best.id] = true;
+      }
+    }
+    for (const k in state) { pressed[k] = state[k] && !prev[k]; }
+    prev = { ...state };
+  }
+
+  function consume() { pressed.pauseKey = false; pressed.confirm = false; taps = []; for (const k in state) pressed[k] = false; }
+
+  return { state, pressed, attach, update, consume, layout, get taps() { return taps; }, get usingTouch() { return usingTouch; } };
+})();
+</script>
+<script>
+'use strict';
+/* همهٔ گرافیک‌ها پیکسل‌به‌پیکسل در کد ساخته می‌شوند (طراحی اختصاصی دلتا) */
+const Sprites = (() => {
+  const cache = new Map();
+  function make(w, h, draw) {
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    const g = c.getContext('2d');
+    const r = (x, y, rw, rh, col) => { g.fillStyle = col; g.fillRect(x, y, rw, rh); };
+    draw(r, g);
+    return c;
+  }
+  function get(key, w, h, draw) {
+    let s = cache.get(key);
+    if (!s) { s = make(w, h, draw); cache.set(key, s); }
+    return s;
+  }
+
+  const LOOKS = {
+    raad:   { skin: '#e2a876', hair: '#2a1b12', vest: '#3f6b34', vestD: '#2c4b25', pants: '#3b3a2a', band: '#f2c230', gun: '#33343a' },
+    kooh:   { skin: '#a8714a', hair: '#15100c', vest: '#7a5a34', vestD: '#58401f', pants: '#2f3b4a', band: null, gun: '#5a3a22', beard: true, wide: true },
+    shoale: { skin: '#efc096', hair: '#c4411d', vest: '#b04a28', vestD: '#7d3018', pants: '#2c2c34', band: '#222', gun: '#8a8f96', tank: '#d9a521' },
+    tir:    { skin: '#d79a6c', hair: '#6b6b6b', vest: '#2f4f6b', vestD: '#1f3547', pants: '#33402c', band: null, gun: '#4f7a36', cap: '#27435c' },
+    grunt:  { skin: '#d7a27a', hair: '#111', vest: '#77703f', vestD: '#565028', pants: '#4a4430', band: null, gun: '#2b2b2f', mask: '#141414' },
+    bomber: { skin: '#d7a27a', hair: '#111', vest: '#b3261e', vestD: '#6f130e', pants: '#4a4430', band: null, gun: null, mask: '#141414', tnt: true },
+    heavy:  { skin: '#c98f66', hair: '#111', vest: '#8a8a4c', vestD: '#5d5d30', pants: '#3a3526', band: null, gun: '#9a9ea6', mask: '#222', wide: true },
+    sniper: { skin: '#d7a27a', hair: '#111', vest: '#4d5f45', vestD: '#33422e', pants: '#2d3328', band: '#a3201a', gun: '#3a2a1c', mask: '#2d3328' },
+    hostage:{ skin: '#e2a876', hair: '#7a4a22', vest: '#d8d2c0', vestD: '#a8a28f', pants: '#51607a', band: null, gun: null },
+  };
+
+  // آدم کوچک رو به راست در بوم ۲۴×۲۲؛ پاها پایین بوم
+  function man(kind, frame) {
+    return get(`man:${kind}:${frame}`, 24, 22, r => {
+      const L = LOOKS[kind], wide = L.wide ? 2 : 0;
+      const bob = (frame === 1 || frame === 3) ? 1 : 0;
+      const legs = { 0: [[8, 0], [13, 0]], 1: [[7, 0], [14, 1]], 2: [[9, 0], [12, 0]], 3: [[10, 1], [13, 0]], 4: [[7, 2], [14, 1]] }[frame];
+      for (const [lx, lift] of legs) {
+        r(lx, 16 - lift, 3, 5, L.pants);
+        r(lx, 20 - lift, 4, 2, '#1b1410');
+      }
+      const y = bob;
+      // تنه
+      r(7 - wide, 9 + y, 10 + wide * 2, 7, L.vest);
+      r(7 - wide, 13 + y, 10 + wide * 2, 3, L.vestD);
+      r(7 - wide, 15 + y, 10 + wide * 2, 1, '#241a10');
+      r(5 - wide, 9 + y, 3, 6, L.skin);
+      if (L.tank) { r(3, 8 + y, 4, 8, L.tank); r(3, 11 + y, 4, 1, '#7a5a0c'); }
+      if (L.tnt) { for (let i = 0; i < 3; i++) r(8 + i * 3, 11 + y, 2, 4, '#e8d8a0'); r(8, 12 + y, 8, 1, '#111'); }
+      // سر
+      r(8, 2 + y, 8, 7, L.mask || L.skin);
+      if (L.mask) { r(12, 4 + y, 4, 2, L.skin); r(14, 4 + y, 1, 1, '#000'); }
+      else {
+        r(8, 1 + y, 8, 2, L.hair); r(8, 2 + y, 2, 4, L.hair);
+        r(13, 4 + y, 1, 2, '#1a1010'); r(15, 4 + y, 1, 2, '#1a1010');
+      }
+      if (L.beard) { r(10, 6 + y, 6, 4, L.hair); }
+      if (L.band) { r(8, 3 + y, 8, 1, L.band); r(5, 3 + y, 3, 1, L.band); r(4, 4 + y, 2, 1, L.band); }
+      if (L.cap) { r(8, 0 + y, 8, 3, L.cap); r(14, 2 + y, 4, 1, L.cap); }
+      // اسلحه و دست جلو
+      if (L.gun) {
+        if (kind === 'tir') { r(7, 8 + y, 16, 4, L.gun); r(21, 8 + y, 2, 4, '#2d481f'); r(13, 12 + y, 2, 2, '#222'); }
+        else if (kind === 'heavy') { r(11, 11 + y, 12, 4, L.gun); r(20, 11 + y, 1, 4, '#444'); r(22, 12 + y, 1, 2, '#222'); }
+        else if (kind === 'sniper') { r(9, 11 + y, 15, 2, L.gun); r(12, 10 + y, 5, 1, '#111'); }
+        else { r(11, 11 + y, 10, 3, L.gun); r(20, 11 + y, 3, 1, '#17171a'); r(14, 14 + y, 2, 2, L.gun); }
+      }
+      r(11, 12 + y, 4, 3, L.skin);
+    });
+  }
+
+  function portrait(kind) {
+    return get('face:' + kind, 20, 20, r => {
+      const L = LOOKS[kind];
+      r(0, 0, 20, 20, '#14202c'); r(3, 16, 14, 4, L.vest);
+      r(4, 3, 12, 13, L.skin); r(4, 2, 12, 4, L.hair); r(3, 4, 2, 7, L.hair);
+      r(7, 8, 3, 1, L.hair); r(12, 8, 3, 1, L.hair); r(8, 9, 2, 2, '#111'); r(13, 9, 2, 2, '#111');
+      r(10, 13, 5, 1, '#6a2a20');
+      if (L.beard) { r(6, 12, 10, 6, L.hair); r(10, 13, 4, 1, '#6a2a20'); }
+      if (L.band) r(3, 5, 14, 2, L.band);
+      if (L.cap) { r(3, 1, 13, 5, L.cap); r(13, 5, 6, 1, L.cap); }
+    });
+  }
+
+  function tile(type, variant) {
+    return get(`tile:${type}:${variant}`, 16, 16, r => {
+      const n = (i) => hash(i + variant * 91, type * 17 + i * 3);
+      const speckle = (cols, count) => { for (let i = 0; i < count; i++) r(Math.floor(n(i) * 15), Math.floor(n(i + 50) * 15), n(i + 7) > 0.6 ? 2 : 1, 1, cols[i % cols.length]); };
+      if (type === 1) {            // خاک
+        r(0, 0, 16, 16, '#3a3322'); speckle(['#4a422c', '#2a2418', '#55492e'], 28);
+        if (variant === 3) { r(4, 6, 6, 4, '#4d4a3c'); r(5, 6, 4, 1, '#66624f'); }
+      } else if (type === 2) {     // آجر سنگی
+        r(0, 0, 16, 16, '#2b2c20'); r(1, 1, 14, 14, '#5d5e44'); r(1, 1, 14, 2, '#7b7c59'); r(1, 13, 14, 2, '#45462f');
+        if (variant % 2) { r(4, 4, 8, 8, '#3e3f2c'); r(5, 5, 6, 6, '#6a6b4c'); r(7, 7, 2, 2, '#3e3f2c'); }
+        else { r(8, 3, 1, 10, '#3e3f2c'); speckle(['#4a4b34', '#767755'], 10); }
+      } else if (type === 3) {     // فولاد
+        r(0, 0, 16, 16, '#4b525c'); r(0, 0, 16, 2, '#828b97'); r(0, 14, 16, 2, '#2c3138');
+        r(2, 3, 2, 2, '#aab2bd'); r(12, 3, 2, 2, '#aab2bd'); r(2, 11, 2, 2, '#aab2bd'); r(12, 11, 2, 2, '#aab2bd');
+        r(5, 7, 6, 2, '#373d45');
+      } else if (type === 4) {     // چوب
+        r(0, 0, 16, 16, '#5a3a20'); r(0, 0, 16, 2, '#8a5d34'); r(0, 7, 16, 1, '#2e1c0e'); r(0, 15, 16, 1, '#2e1c0e');
+        r(variant * 3 + 2, 0, 1, 16, '#3d2713'); r(2, 3, 1, 1, '#c9a46a'); r(13, 11, 1, 1, '#c9a46a');
+      } else if (type === 5) {     // کاه (سقف کلبه)
+        r(0, 0, 16, 16, '#b8862c');
+        for (let i = 0; i < 16; i += 3) { r(i, Math.floor(n(i) * 3), 2, 13 + Math.floor(n(i + 4) * 3), '#d9a93f'); r(i + 2, 0, 1, 12, '#8d641c'); }
+        r(0, 0, 16, 1, '#f0cb62');
+      }
+    });
+  }
+
+  const ladder = () => get('ladder', 16, 16, r => {
+    r(3, 0, 2, 16, '#8a6230'); r(11, 0, 2, 16, '#8a6230'); r(5, 3, 6, 2, '#b3843f'); r(5, 11, 6, 2, '#b3843f');
+  });
+
+  const backWall = v => get('back:' + v, 16, 16, r => {
+    r(0, 0, 16, 16, '#1c1b14');
+    for (let i = 0; i < 9; i++) r(Math.floor(hash(i, v) * 14), Math.floor(hash(v, i) * 14), 2, 2, i % 2 ? '#25231a' : '#14130e');
+  });
+  const backWood = () => get('backwood', 16, 16, r => {
+    r(0, 0, 16, 16, 'rgba(26,16,9,.92)'); r(0, 0, 3, 16, '#2c1c0f'); r(8, 0, 1, 16, '#120b06'); r(0, 6, 16, 2, '#34220f');
+  });
+
+  const barrel = () => get('barrel', 12, 16, r => {
+    r(1, 0, 10, 16, '#b3231c'); r(0, 2, 12, 2, '#6f130e'); r(0, 12, 12, 2, '#6f130e'); r(2, 0, 2, 16, '#d94a3c');
+    r(4, 5, 5, 4, '#f2e9da'); r(5, 6, 1, 1, '#111'); r(7, 6, 1, 1, '#111'); r(5, 9, 3, 1, '#f2e9da');
+  });
+  const propane = () => get('propane', 12, 18, r => {
+    r(3, 0, 6, 3, '#8d949c'); r(1, 3, 10, 15, '#e8e8e0'); r(8, 3, 3, 15, '#b9bab2'); r(1, 16, 10, 2, '#7d7e78');
+    r(3, 8, 6, 5, '#c3271d'); r(5, 9, 2, 2, '#fff');
+  });
+  const crate = () => get('crate', 14, 14, r => {
+    r(0, 0, 14, 14, '#8a5a2c'); r(1, 1, 12, 12, '#a8703a'); r(0, 6, 14, 2, '#5e3a18');
+    for (let i = 1; i < 13; i++) r(i, i, 2, 1, '#5e3a18');
+  });
+  const cage = () => get('cage', 22, 24, r => {
+    r(0, 0, 22, 3, '#6b727c'); r(0, 21, 22, 3, '#4a5058');
+    for (let x = 1; x < 22; x += 5) r(x, 3, 2, 18, '#8a929d');
+  });
+
+  return { man, portrait, tile, ladder, backWall, backWood, barrel, propane, crate, cage, get, LOOKS };
+})();
+</script>
+<script>
+'use strict';
+/* دنیای تایلی: تخریب، ریزش بخش‌های بی‌تکیه‌گاه */
+const T = { EMPTY: 0, DIRT: 1, STONE: 2, STEEL: 3, WOOD: 4, THATCH: 5 };
+const TILE_HP = [0, 1, 3, Infinity, 1, 1];
+
+class World {
+  constructor(w, h) {
+    this.w = w; this.h = h;
+    this.tiles = new Uint8Array(w * h);
+    this.hp = new Float32Array(w * h);
+    this.back = new Uint8Array(w * h);     // ۱ = دیوار غار، ۲ = دیوار چوبی
+    this.ladders = new Uint8Array(w * h);
+    this.falling = [];
+    this.dirty = new Set();                // خانه‌هایی که باید پایداری‌شان بررسی شود
+  }
+  i(x, y) { return y * this.w + x; }
+  inside(x, y) { return x >= 0 && y >= 0 && x < this.w && y < this.h; }
+  get(x, y) {
+    if (x < 0 || x >= this.w) return T.STEEL;
+    if (y < 0 || y >= this.h) return T.EMPTY;
+    return this.tiles[this.i(x, y)];
+  }
+  set(x, y, t) {
+    if (!this.inside(x, y)) return;
+    const i = this.i(x, y); this.tiles[i] = t; this.hp[i] = TILE_HP[t];
+  }
+  solidAt(px, py) { return this.get(Math.floor(px / D.TILE), Math.floor(py / D.TILE)) !== T.EMPTY; }
+  ladderAt(px, py) {
+    const x = Math.floor(px / D.TILE), y = Math.floor(py / D.TILE);
+    return this.inside(x, y) && this.ladders[this.i(x, y)] === 1;
+  }
+  rectSolid(x, y, w, h) {
+    const T_ = D.TILE;
+    for (let ty = Math.floor(y / T_); ty <= Math.floor((y + h - 0.01) / T_); ty++)
+      for (let tx = Math.floor(x / T_); tx <= Math.floor((x + w - 0.01) / T_); tx++)
+        if (this.get(tx, ty) !== T.EMPTY) return true;
+    return false;
+  }
+
+  damage(tx, ty, dmg, game) {
+    if (!this.inside(tx, ty)) return false;
+    const i = this.i(tx, ty), t = this.tiles[i];
+    if (t === T.EMPTY || t === T.STEEL) return false;
+    this.hp[i] -= dmg;
+    if (this.hp[i] > 0) return false;
+    this.destroy(tx, ty, game);
+    return true;
+  }
+  destroy(tx, ty, game) {
+    const i = this.i(tx, ty), t = this.tiles[i];
+    if (t === T.EMPTY || t === T.STEEL) return;
+    this.tiles[i] = T.EMPTY;
+    if (!this.back[i] && (t === T.DIRT || t === T.STONE)) this.back[i] = 1;
+    const col = { 1: ['#4a422c', '#2a2418'], 2: ['#7b7c59', '#45462f'], 4: ['#8a5d34', '#3d2713'], 5: ['#d9a93f', '#8d641c'] }[t];
+    game.debris((tx + 0.5) * D.TILE, (ty + 0.5) * D.TILE, col, 4);
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) this.dirty.add(this.i(clamp(tx + dx, 0, this.w - 1), clamp(ty + dy, 0, this.h - 1)));
+  }
+
+  // گروه متصل را پیدا می‌کند؛ اگر به کف، فولاد یا توده‌ای بزرگ وصل نباشد می‌ریزد
+  settle() {
+    if (!this.dirty.size) return;
+    const checked = new Set();
+    for (const start of this.dirty) {
+      if (!this.tiles[start] || checked.has(start)) continue;
+      const group = [start], seen = new Set(group);
+      let anchored = false;
+      for (let n = 0; n < group.length && !anchored; n++) {
+        const i = group[n], x = i % this.w, y = (i / this.w) | 0;
+        if (y >= this.h - 1 || this.tiles[i] === T.STEEL || group.length > 70) { anchored = true; break; }
+        for (const [dx, dy] of [[0, 1], [1, 0], [-1, 0], [0, -1]]) {
+          const nx = x + dx, ny = y + dy;
+          if (!this.inside(nx, ny)) continue;
+          const j = this.i(nx, ny);
+          if (this.tiles[j] && !seen.has(j)) { seen.add(j); group.push(j); }
+        }
+      }
+      for (const i of group) checked.add(i);
+      if (anchored) continue;
+      const cells = group.map(i => ({ x: i % this.w, y: (i / this.w) | 0, t: this.tiles[i] }));
+      for (const i of group) this.tiles[i] = T.EMPTY;
+      this.falling.push({ cells, off: 0, vy: 0, delay: 0.22 });
+    }
+    this.dirty.clear();
+  }
+
+  update(dt, game) {
+    this.settle();
+    for (let n = this.falling.length - 1; n >= 0; n--) {
+      const f = this.falling[n];
+      if (f.delay > 0) { f.delay -= dt; continue; }
+      f.vy = Math.min(f.vy + D.GRAVITY * 0.6 * dt, 260);
+      f.off += f.vy * dt;
+      let landed = false;
+      while (f.off >= D.TILE && !landed) {
+        if (this.blocked(f)) { landed = true; break; }
+        for (const c of f.cells) c.y++;
+        f.off -= D.TILE;
+      }
+      if (!landed && this.blocked(f)) landed = true;
+      if (f.cells.every(c => c.y >= this.h)) { this.falling.splice(n, 1); continue; }
+      for (const c of f.cells)
+        game.crush({ x: c.x * D.TILE + 1, y: c.y * D.TILE + f.off + 4, w: D.TILE - 2, h: D.TILE - 3 }, f.vy);
+      if (landed) {
+        for (const c of f.cells) if (this.inside(c.x, c.y)) this.set(c.x, c.y, c.t);
+        this.falling.splice(n, 1);
+        game.shake(3); Sound.play('dig');
+      }
+    }
+  }
+  blocked(f) { return f.cells.some(c => c.y + 1 < this.h && c.y + 1 >= 0 && this.tiles[this.i(c.x, c.y + 1)] !== T.EMPTY); }
+}
+</script>
+<script>
+'use strict';
+/* مرحلهٔ ۱ — «اردوگاه جنگلی». نقشه با دستورهای ساده ساخته می‌شود تا ویرایشش آسان باشد.
+   مختصات بر حسب تایل است؛ y از بالا به پایین. */
+function buildLevel1() {
+  const W = 250, H = 26;
+  const world = new World(W, H);
+  const things = [];
+  const fill = (x, y, w, h, t) => { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) world.set(i, j, t); };
+  const back = (x, y, w, h, v) => { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (world.inside(i, j)) world.back[world.i(i, j)] = v; };
+  const ladder = (x, y0, y1) => { for (let y = y0; y <= y1; y++) { world.set(x, y, T.EMPTY); world.ladders[world.i(x, y)] = 1; } };
+  const ground = (x, w, top) => { fill(x, top, w, H - top, T.DIRT); back(x, top, w, H - top, 1); };
+  const add = (type, x, y, extra) => things.push({ type, x, y, ...extra });  // y = ردیفی که روی آن می‌ایستد
+  const cave = (x, y, w, h) => fill(x, y, w, h, T.EMPTY);
+
+  // برج چوبی: دو طبقه با سقف کاهی
+  const tower = (x, floorY) => {
+    back(x, floorY - 8, 7, 8, 2);
+    fill(x, floorY - 4, 7, 1, T.WOOD);
+    fill(x, floorY - 9, 7, 1, T.THATCH);
+    fill(x, floorY - 8, 1, 4, T.WOOD);
+    fill(x + 6, floorY - 8, 1, 2, T.WOOD);
+    ladder(x + 2, floorY - 4, floorY - 1);
+  };
+
+  // ۱) ساحل شروع
+  ground(0, 26, 17);
+  add('start', 3, 17);
+  add('crate', 9, 17); add('crate', 10, 17);
+  add('grunt', 18, 17); add('cage', 22, 17);
+
+  // ۲) تپه و اولین برج
+  ground(26, 22, 15);
+  tower(32, 15);
+  add('grunt', 30, 15); add('grunt', 35, 11); add('barrel', 37, 15); add('barrel', 38, 15);
+  add('grunt', 42, 15); add('bomber', 46, 15);
+  // غار زیر تپه
+  cave(28, 19, 12, 3); add('cage', 30, 22); add('barrel', 36, 22); add('grunt', 38, 22);
+
+  // ۳) درهٔ کوچک با پل چوبی
+  ground(48, 10, 21);
+  fill(48, 15, 10, 1, T.WOOD);
+  add('barrel', 52, 21); add('barrel', 53, 21); add('grunt', 55, 15); add('grunt', 50, 21);
+
+  // ۴) ایست بازرسی و سنگر
+  ground(58, 30, 16);
+  add('flag', 61, 16);
+  fill(68, 13, 2, 3, T.STONE);
+  add('grunt', 72, 16); add('grunt', 75, 16); add('propane', 71, 16);
+  tower(78, 16);
+  add('sniper', 82, 12); add('heavy', 84, 16); add('cage', 79, 16);
+  cave(62, 19, 20, 4); ladder(66, 16, 22);
+  add('bomber', 74, 23); add('bomber', 78, 23); add('cage', 80, 23); add('propane', 70, 23);
+
+  // ۵) کوه سنگی: بالا رفتن با نردبان و کندن
+  ground(88, 10, 14);
+  ground(98, 8, 10);
+  ground(106, 14, 7);
+  ladder(97, 10, 13); ladder(105, 7, 9);
+  add('grunt', 93, 14); add('grunt', 101, 10); add('barrel', 103, 10);
+  add('grunt', 110, 7); add('sniper', 117, 7); add('cage', 113, 7);
+  cave(100, 14, 16, 3); fill(100, 17, 16, 1, T.STONE);
+  add('heavy', 112, 17); add('barrel', 104, 17); add('barrel', 105, 17); add('cage', 101, 17);
+
+  // ۶) پرتگاه و دومین ایست بازرسی
+  ground(120, 6, 12);
+  ground(126, 4, 22);
+  ground(130, 28, 16);
+  add('grunt', 123, 12); add('flag', 133, 16);
+
+  // ۷) دهکدهٔ دشمن
+  tower(138, 16); tower(148, 16);
+  fill(145, 12, 3, 1, T.WOOD);
+  add('grunt', 137, 16); add('grunt', 141, 12); add('sniper', 143, 7); add('grunt', 146, 16);
+  add('propane', 144, 16); add('barrel', 150, 16); add('grunt', 152, 12); add('bomber', 155, 16);
+  add('cage', 151, 16); add('grunt', 153, 7);
+  cave(134, 19, 22, 4); add('barrel', 140, 23); add('barrel', 141, 23); add('heavy', 150, 23); add('cage', 136, 23);
+
+  // ۸) پایگاه سنگی و فولادی
+  ground(158, 40, 16);
+  fill(164, 9, 2, 7, T.STONE);
+  fill(164, 8, 18, 1, T.STONE);
+  fill(180, 9, 2, 4, T.STONE);
+  fill(166, 12, 14, 1, T.WOOD);
+  back(166, 9, 14, 7, 1);
+  ladder(163, 8, 15); ladder(170, 12, 15); ladder(176, 8, 11);
+  fill(164, 14, 2, 2, T.EMPTY);
+  world.set(172, 8, T.STEEL);   // تکیه‌گاه سقف دژ
+  add('grunt', 161, 16); add('grunt', 169, 12); add('heavy', 174, 12); add('barrel', 178, 12);
+  add('grunt', 172, 16); add('bomber', 176, 16); add('propane', 179, 16); add('cage', 168, 16);
+  add('sniper', 167, 8); add('grunt', 173, 8); add('grunt', 179, 8);
+  add('heavy', 188, 16); add('crate', 185, 16); add('crate', 186, 16);
+  add('flag', 193, 16);
+
+  // ۹) میدان نبرد با رئیس
+  ground(198, 52, 18);
+  fill(196, 16, 2, 2, T.DIRT);
+  for (const x of [204, 218, 232]) { fill(x, 15, 5, 1, T.WOOD); world.set(x + 2, 15, T.STEEL); }   // سکوها با تکیه‌گاه فولادی
+  fill(198, 20, 52, 6, T.STEEL);   // کف فولادی تا گودال‌ها کم‌عمق بمانند
+  fill(247, 4, 3, 22, T.STEEL);
+  add('cage', 206, 15); add('propane', 212, 18); add('barrel', 228, 18); add('cage', 235, 15);
+  add('boss', 232, 13.5);
+
+  return { world, things, bossGate: 210 * D.TILE, name: 'مرحلهٔ ۱ — اردوگاه جنگلی' };
+}
+</script>
+<script>
+'use strict';
+/* پایهٔ موجودات فیزیکی، گلوله‌ها، انفجار و اشیای صحنه */
+class Body {
+  constructor(x, y, w, h) {
+    Object.assign(this, { x, y, w, h, vx: 0, vy: 0, onGround: false, hitWall: 0, dead: false });
+  }
+  get cx() { return this.x + this.w / 2; }
+  get cy() { return this.y + this.h / 2; }
+  // حرکت با برخورد تایلی، در گام‌های کوچک تا از دیوار رد نشود
+  move(world, dt) {
+    this.hitWall = 0; this.onGround = false;
+    let dx = this.vx * dt, dy = this.vy * dt;
+    const steps = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / 6));
+    dx /= steps; dy /= steps;
+    for (let s = 0; s < steps; s++) {
+      if (dx) {
+        if (world.rectSolid(this.x + dx, this.y, this.w, this.h)) {
+          this.hitWall = sign(dx);
+          this.x = dx > 0 ? Math.floor((this.x + this.w + dx) / D.TILE) * D.TILE - this.w
+                          : Math.floor((this.x + dx) / D.TILE + 1) * D.TILE;
+          dx = 0; this.vx = 0;
+        } else this.x += dx;
+      }
+      if (dy) {
+        if (world.rectSolid(this.x, this.y + dy, this.w, this.h)) {
+          if (dy > 0) { this.onGround = true; this.y = Math.floor((this.y + this.h + dy) / D.TILE) * D.TILE - this.h; }
+          else this.y = Math.floor((this.y + dy) / D.TILE + 1) * D.TILE;
+          dy = 0; this.vy = 0;
+        } else this.y += dy;
+      }
+    }
+    if (!this.onGround && this.vy >= 0 && world.rectSolid(this.x, this.y + 1, this.w, this.h)) this.onGround = true;
+  }
+  fall(dt) { this.vy = Math.min(this.vy + D.GRAVITY * dt, 420); }
+}
+
+class Bullet {
+  constructor(x, y, vx, vy, opt) {
+    Object.assign(this, { x, y, vx, vy, friendly: true, dmg: 1, dig: 1, life: 0.8, kind: 'bullet', dead: false }, opt);
+  }
+  update(dt, game) {
+    this.life -= dt;
+    if (this.life <= 0) { this.dead = true; if (this.kind === 'rocket') game.explode(this.x, this.y, 34, this.friendly); return; }
+    if (this.kind === 'flame') { this.vy -= 60 * dt; this.vx *= 1 - 2.2 * dt; }
+    const steps = Math.ceil(Math.max(Math.abs(this.vx), Math.abs(this.vy)) * dt / 5) || 1;
+    for (let s = 0; s < steps && !this.dead; s++) {
+      this.x += this.vx * dt / steps; this.y += this.vy * dt / steps;
+      this.collide(game);
+    }
+    if (this.kind === 'rocket' && Math.random() < 0.7) game.particle(this.x - sign(this.vx) * 6, this.y, rand(-10, 10), rand(-20, 5), '#cfcfc8', 0.35, 3, 0);
+  }
+  collide(game) {
+    const w = game.world;
+    const box = { x: this.x - 2, y: this.y - 2, w: 4, h: 4 };
+    if (this.friendly) {
+      for (const e of game.enemies) {
+        if (e.dead || !overlap(box, e) || (this.hitSet && this.hitSet.has(e))) continue;
+        if (this.kind === 'rocket') return this.blow(game);
+        e.hurt(this.dmg, sign(this.vx), game);
+        if (this.kind === 'flame') { (this.hitSet || (this.hitSet = new Set())).add(e); continue; }
+        this.dead = true; return;
+      }
+    } else {
+      const p = game.player;
+      if (!p.dead && overlap(box, p)) { this.dead = true; p.hurt(game); return; }
+    }
+    for (const o of game.props) {
+      if (o.dead || !o.shootable || !overlap(box, o)) continue;
+      if (this.kind === 'rocket') return this.blow(game);
+      o.hit(this.dmg, game, sign(this.vx));
+      if (this.kind !== 'flame') this.dead = true;
+      return;
+    }
+    const tx = Math.floor(this.x / D.TILE), ty = Math.floor(this.y / D.TILE);
+    if (w.get(tx, ty) !== T.EMPTY) {
+      if (this.kind === 'rocket') return this.blow(game);
+      this.dead = true;
+      if (this.kind === 'flame') { const t = w.get(tx, ty); if (t === T.WOOD || t === T.THATCH) w.damage(tx, ty, 1, game); return; }
+      if (this.dig > 0) { w.damage(tx, ty, this.dig, game); Sound.play('dig'); }
+      game.particle(this.x - sign(this.vx) * 3, this.y, -this.vx * 0.1, rand(-60, 20), '#ffd76a', 0.2, 2, 300);
+    }
+  }
+  blow(game) { this.dead = true; game.explode(this.x, this.y, 36, this.friendly); }
+  draw(g) {
+    if (this.kind === 'flame') {
+      const s = 3 + (0.45 - this.life) * 14;
+      g.fillStyle = this.life > 0.28 ? '#fff0a0' : this.life > 0.14 ? '#ff9a1e' : '#c2361a';
+      g.fillRect(this.x - s / 2, this.y - s / 2, s, s);
+    } else if (this.kind === 'rocket') {
+      g.fillStyle = '#3b4a2a'; g.fillRect(this.x - 5, this.y - 2, 10, 4);
+      g.fillStyle = '#ff9a1e'; g.fillRect(this.x - sign(this.vx) * 8 - 2, this.y - 1, 4, 2);
+    } else {
+      g.fillStyle = this.friendly ? '#fff3b0' : '#ff7048';
+      g.fillRect(this.x - 4, this.y - 1, 8, 2);
+    }
+  }
+}
+
+class Grenade extends Body {
+  constructor(x, y, dir, kind) {
+    super(x, y, 6, 6);
+    this.vx = dir * (kind === 'dynamite' ? 120 : 180); this.vy = -190; this.fuse = kind === 'dynamite' ? 1.5 : 1.0;
+    this.kind = kind;
+  }
+  update(dt, game) {
+    this.fall(dt);
+    const vx = this.vx, vy = this.vy;
+    this.move(game.world, dt);
+    if (this.hitWall) this.vx = -vx * 0.5;
+    if (this.onGround) { this.vy = vy > 80 ? -vy * 0.4 : 0; this.vx *= 0.85; }
+    this.fuse -= dt;
+    if (this.fuse <= 0 || this.y > game.world.h * D.TILE) { this.dead = true; game.explode(this.cx, this.cy, this.kind === 'dynamite' ? 58 : 42, true); }
+  }
+  draw(g) {
+    g.fillStyle = this.kind === 'dynamite' ? '#d1342a' : '#2f4a24';
+    g.fillRect(this.x, this.y, 6, 6);
+    g.fillStyle = (this.fuse * 12 | 0) % 2 ? '#fff' : '#ffb020';
+    g.fillRect(this.x + 2, this.y - 3, 2, 3);
+  }
+}
+
+/* بشکهٔ قرمز، کپسول گاز، جعبه */
+class Prop extends Body {
+  constructor(kind, x, floor) {
+    const size = { barrel: [12, 16], propane: [12, 18], crate: [14, 14] }[kind];
+    super(x - size[0] / 2, floor - size[1], size[0], size[1]);
+    Object.assign(this, { kind, hp: kind === 'crate' ? 3 : 1, shootable: true, fuse: -1, flying: false });
+  }
+  hit(dmg, game) {
+    if (this.dead) return;
+    this.hp -= dmg;
+    if (this.hp > 0) return;
+    if (this.kind === 'crate') { this.dead = true; game.debris(this.cx, this.cy, ['#a8703a', '#5e3a18'], 12); }
+    else if (this.kind === 'barrel') { if (this.fuse < 0) this.fuse = 0.12; }
+    else if (!this.flying) { this.flying = true; this.fuse = 1.1; this.vy = -60; Sound.play('hiss'); }
+  }
+  update(dt, game) {
+    if (this.flying) {
+      this.vy -= 380 * dt; this.vx += rand(-300, 300) * dt;
+      const before = this.vy;
+      this.move(game.world, dt);
+      game.particle(this.cx, this.y + this.h, rand(-30, 30), rand(80, 160), pick(['#ffdd55', '#ff8a1e', '#ddd']), 0.25, 3, 0);
+      if (this.vy === 0 && before < -100) this.fuse = 0;
+    } else {
+      this.fall(dt);
+      const v = this.vy;
+      this.move(game.world, dt);
+      if (this.onGround && v > 300) this.hit(9, game);
+    }
+    if (this.fuse >= 0) {
+      this.fuse -= dt;
+      if (this.fuse < 0) { this.dead = true; game.explode(this.cx, this.cy, this.kind === 'propane' ? 54 : 46, true); }
+    }
+    if (this.y > game.world.h * D.TILE) this.dead = true;
+  }
+  draw(g) { g.drawImage(Sprites[this.kind](), Math.round(this.x), Math.round(this.y)); }
+}
+
+/* قفس اسیر: لمس کن تا آزاد شود، جان اضافه می‌گیری و قهرمان عوض می‌شود */
+class Cage extends Body {
+  constructor(x, floor) { super(x - 11, floor - 24, 22, 24); this.shootable = false; this.t = rand(0, 6); }
+  update(dt, game) {
+    this.t += dt; this.fall(dt); this.move(game.world, dt);
+    const p = game.player;
+    if (!p.dead && overlap(this, p)) { this.dead = true; game.rescue(this); }
+    if (this.y > game.world.h * D.TILE) this.dead = true;
+  }
+  draw(g) {
+    const x = Math.round(this.x), y = Math.round(this.y);
+    g.drawImage(Sprites.man('hostage', 0), x - 1, y);
+    g.drawImage(Sprites.cage(), x, y);
+    const by = y - 14 + Math.round(Math.sin(this.t * 4) * 1.5);
+    g.fillStyle = '#fff'; g.fillRect(x - 2, by, 27, 11); g.fillRect(x + 9, by + 11, 4, 2);
+    g.fillStyle = '#12877e'; g.font = 'bold 8px Tahoma, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText('نجات', x + 11.5, by + 6);
+  }
+}
+
+class Flag {
+  constructor(x, floor) { Object.assign(this, { x: x - 8, y: floor - 40, w: 18, h: 40, raised: 0, active: false, shootable: false, dead: false, floor }); }
+  update(dt, game) {
+    if (!this.active && !game.player.dead && overlap(this, game.player)) {
+      this.active = true; game.setCheckpoint(this.x + 8, this.floor);
+    }
+    if (this.active) this.raised = Math.min(1, this.raised + dt * 1.6);
+  }
+  draw(g, t) {
+    const x = Math.round(this.x + 3), y = Math.round(this.y);
+    g.fillStyle = '#9aa2ad'; g.fillRect(x, y, 2, 40);
+    g.fillStyle = '#e0b83a'; g.fillRect(x - 1, y - 2, 4, 3);
+    const fy = y + 24 - Math.round(this.raised * 23);
+    for (let i = 0; i < 18; i++) {
+      const wave = this.active ? Math.round(Math.sin(t * 8 - i * 0.5) * 1.2) : 0;
+      g.fillStyle = this.active ? '#19b3a6' : '#6d6d66'; g.fillRect(x + 2 + i, fy + wave, 1, 12);
+      if (this.active && Math.abs(i - 9) < 5) {   // نشان مثلثی دلتا
+        const hh = 5 - Math.abs(i - 9);
+        g.fillStyle = '#fff'; g.fillRect(x + 2 + i, fy + wave + 8 - hh, 1, hh);
+      }
+    }
+  }
+}
+</script>
+<script>
+'use strict';
+/* قهرمان‌ها: هر کدام سلاح و مهارت ویژهٔ خودش را دارد */
+const HEROES = {
+  raad: { name: 'رعد', gun: 'مسلسل', rate: 0.11, special: 'grenade', ammo: 3, speed: 105 },
+  kooh: { name: 'کوه', gun: 'ساچمه‌ای', rate: 0.5, special: 'dynamite', ammo: 3, speed: 95 },
+  shoale: { name: 'شعله', gun: 'شعله‌افکن', rate: 0.045, special: 'grenade', ammo: 4, speed: 112 },
+  tir: { name: 'تیر', gun: 'راکت‌انداز', rate: 0.65, special: 'airstrike', ammo: 2, speed: 100 },
+};
+
+class Player extends Body {
+  constructor(x, floor, hero) {
+    super(x - 5, floor - 17, 10, 17);
+    this.dir = 1; this.cool = 0; this.knifeT = 0; this.anim = 0; this.coyote = 0; this.buffer = 0;
+    this.climbing = false; this.wall = 0; this.invul = 1.6; this.kick = 0;
+    this.setHero(hero);
+  }
+  setHero(h) { this.hero = h; this.ammo = HEROES[h].ammo; }
+  hurt(game) { if (!this.dead && this.invul <= 0) this.die(game); }
+  die(game) {
+    if (this.dead) return;
+    this.dead = true; game.gore(this.cx, this.cy, 0); Sound.play('die'); game.playerDied();
+  }
+  update(dt, game) {
+    if (this.dead) return;
+    const I = Input.state, P = Input.pressed, w = game.world, H = HEROES[this.hero];
+    this.invul -= dt; this.cool -= dt; this.knifeT -= dt; this.kick = Math.max(0, this.kick - dt * 20);
+    const move = (I.right ? 1 : 0) - (I.left ? 1 : 0);
+    if (move) this.dir = move;
+
+    const onLadder = w.ladderAt(this.cx, this.cy) || w.ladderAt(this.cx, this.y + this.h - 1);
+    const ladderBelow = w.ladderAt(this.cx, this.y + this.h + 2);
+    if ((I.up && onLadder) || (I.down && ladderBelow)) this.climbing = true;
+    if (!onLadder && !ladderBelow) this.climbing = false;
+
+    this.vx = move * H.speed;
+    if (this.onGround) this.coyote = 0.09; else this.coyote -= dt;
+    if (P.jump) this.buffer = 0.12; else this.buffer -= dt;
+
+    // چسبیدن و بالا رفتن از دیوار
+    this.wall = 0;
+    if (!this.onGround && !this.climbing && move && w.rectSolid(this.x + move, this.y + 2, this.w, this.h - 6)) this.wall = move;
+
+    if (this.climbing) {
+      this.vy = ((I.down ? 1 : 0) - (I.up ? 1 : 0)) * 80;
+      if (!move) this.x += clamp((Math.floor(this.cx / D.TILE) + 0.5) * D.TILE - this.cx, -60 * dt, 60 * dt);
+      if (this.buffer > 0) { this.climbing = false; this.vy = -250; this.buffer = 0; Sound.play('jump'); }
+    } else {
+      this.fall(dt);
+      if (this.wall) {
+        if (I.jump || I.up) this.vy = -92;
+        else this.vy = Math.min(this.vy, 45);
+      } else if (this.buffer > 0 && this.coyote > 0) {
+        this.vy = -300; this.coyote = 0; this.buffer = 0; Sound.play('jump');
+      }
+      if (!I.jump && this.vy < -120 && !this.wall) this.vy = -120;
+    }
+    const wasClimbing = this.climbing;
+    this.move(w, dt);
+    if (wasClimbing && this.onGround && I.down && !ladderBelow) this.climbing = false;
+    this.anim += Math.abs(this.vx) * dt * 0.09 + (this.climbing ? Math.abs(this.vy) * dt * 0.08 : 0);
+
+    if (I.fire && this.cool <= 0) this.shoot(game, H);
+    if (P.special) this.useSpecial(game, H);
+    if (P.knife && this.knifeT <= 0) this.knife(game);
+
+    // لبهٔ چپ مرحله و سقوط
+    this.x = clamp(this.x, 0, w.w * D.TILE - this.w);
+    if (this.y > w.h * D.TILE + 20) { this.invul = 0; this.die(game); }
+  }
+  shoot(game, H) {
+    this.cool = H.rate; this.kick = 2;
+    const d = this.dir, x = this.cx + d * 11, y = this.y + 9;
+    if (!game.world.solidAt(this.cx + d * 6, y)) game.muzzle(x + d * 3, y);
+    const add = b => game.bullets.push(b);
+    const sx = game.world.solidAt(x, y) ? this.cx + d * 4 : x;   // چسبیده به دیوار هم بشود کند
+    if (this.hero === 'raad') {
+      add(new Bullet(sx, y + rand(-1.5, 1.5), d * 430, rand(-12, 12))); Sound.play('shoot'); game.shake(1);
+    } else if (this.hero === 'kooh') {
+      for (let i = -3; i <= 3; i++) add(new Bullet(sx, y, d * rand(330, 420), i * 38, { life: 0.24, dig: 1.5 }));
+      this.x -= game.world.rectSolid(this.x - d * 3, this.y, this.w, this.h) ? 0 : d * 3;
+      Sound.play('shotgun'); game.shake(3);
+    } else if (this.hero === 'shoale') {
+      add(new Bullet(sx, y, d * rand(200, 260), rand(-35, 35), { kind: 'flame', life: 0.45, dmg: 1 })); Sound.play('flame');
+    } else {
+      add(new Bullet(sx, y, d * 270, 0, { kind: 'rocket', life: 1.4 })); Sound.play('rocket'); game.shake(2);
+    }
+  }
+  useSpecial(game, H) {
+    if (this.ammo <= 0) return;
+    this.ammo--;
+    if (H.special === 'airstrike') {
+      game.airstrike(this.cx + this.dir * 90);
+    } else {
+      game.grenades.push(new Grenade(this.cx - 3 + this.dir * 4, this.y + 2, this.dir, H.special));
+      Sound.play('knife');
+    }
+  }
+  knife(game) {
+    this.knifeT = 0.25; Sound.play('knife');
+    const box = { x: this.dir > 0 ? this.x + this.w : this.x - 14, y: this.y, w: 14, h: this.h };
+    for (const e of game.enemies) if (!e.dead && overlap(box, e)) e.hurt(3, this.dir, game);
+    for (const o of game.props) if (!o.dead && o.shootable && overlap(box, o)) o.hit(1, game);
+    const w = game.world;
+    // پایین نگه داشته شود، زمین زیر پا کنده می‌شود
+    if (Input.state.down) w.damage(Math.floor(this.cx / D.TILE), Math.floor((this.y + this.h + 4) / D.TILE), 1, game);
+    else {
+      const tx = Math.floor((this.cx + this.dir * 12) / D.TILE);
+      w.damage(tx, Math.floor((this.y + 4) / D.TILE), 1, game);
+      w.damage(tx, Math.floor((this.y + this.h - 2) / D.TILE), 1, game);
+    }
+  }
+  draw(g) {
+    if (this.dead || (this.invul > 0 && (this.invul * 14 | 0) % 2)) return;
+    let f = 0;
+    if (!this.onGround && !this.climbing) f = 4;
+    else if (Math.abs(this.vx) > 1 || this.climbing) f = (this.anim | 0) % 4;
+    const dir = this.wall || this.dir;
+    g.save();
+    g.translate(Math.round(this.cx - dir * this.kick), Math.round(this.y + this.h));
+    g.scale(dir, 1);
+    g.drawImage(Sprites.man(this.hero, f), -12, -21);
+    if (this.knifeT > 0.1) { g.fillStyle = '#eef6ff'; g.fillRect(8, -13, 9, 2); g.fillRect(13, -16, 3, 8); }
+    g.restore();
+    // نشانگر بالای سر بازیکن
+    g.fillStyle = '#ffe14a';
+    const x = Math.round(this.cx), y = Math.round(this.y) - 9;
+    g.fillRect(x - 3, y, 7, 2); g.fillRect(x - 1, y + 2, 3, 2);
+  }
+}
+</script>
+<script>
+'use strict';
+/* دشمن‌ها: گشت‌زنی، هشدار «!»، حمله؛ و رئیس مرحله (هلیکوپتر زرهی) */
+const ENEMY_TYPES = {
+  grunt: { hp: 1, speed: 38, range: 190, rate: 1.4, windup: 0.45, score: 100 },
+  sniper: { hp: 1, speed: 0, range: 300, rate: 2.2, windup: 0.8, score: 150 },
+  heavy: { hp: 14, speed: 22, range: 180, rate: 2.0, windup: 0.6, score: 400 },
+  bomber: { hp: 1, speed: 34, range: 150, rate: 0, windup: 0.4, score: 150 },
+};
+
+class Enemy extends Body {
+  constructor(kind, x, floor) {
+    const heavy = kind === 'heavy';
+    super(x - (heavy ? 7 : 5), floor - (heavy ? 22 : 17), heavy ? 14 : 10, heavy ? 22 : 17);
+    Object.assign(this, ENEMY_TYPES[kind]);
+    this.kind = kind; this.dir = -1; this.state = 'idle'; this.timer = rand(0.5, 2); this.cool = 0;
+    this.burst = 0; this.anim = 0; this.flash = 0; this.fuse = -1; this.maxFall = 0;
+  }
+  hurt(dmg, dir, game) {
+    if (this.dead) return;
+    this.hp -= dmg; this.flash = 0.08;
+    game.blood(this.cx, this.cy, dir, 4); Sound.play('hit');
+    if (this.state === 'idle') { this.dir = -dir || this.dir; this.alert(); }
+    if (this.hp <= 0) this.die(dir, game);
+  }
+  die(dir, game) {
+    if (this.dead) return;
+    this.dead = true; game.score += this.score; game.kills++;
+    game.gore(this.cx, this.cy, dir);
+    if (this.kind === 'bomber') game.pending.push({ t: 0.1, x: this.cx, y: this.cy, r: 40 });
+  }
+  alert() { if (this.state === 'idle') { this.state = 'alert'; this.timer = this.windup; Sound.play('alert'); } }
+  sees(game) {
+    const p = game.player;
+    if (p.dead) return false;
+    const dx = p.cx - this.cx, dy = p.cy - this.cy;
+    if (Math.abs(dx) > this.range || Math.abs(dy) > 40) return false;
+    if (this.state === 'idle' && sign(dx) !== this.dir && Math.abs(dx) > 40) return false;
+    for (let s = 12; s < Math.abs(dx); s += 8) if (game.world.solidAt(this.cx + sign(dx) * s, this.y + 8)) return false;
+    return true;
+  }
+  update(dt, game) {
+    const p = game.player, w = game.world;
+    this.flash -= dt; this.cool -= dt; this.timer -= dt;
+    const dx = p.cx - this.cx;
+    this.vx = 0;
+    const seen = this.sees(game);
+    if (this.state === 'idle') {
+      if (seen) this.alert();
+      else if (this.speed) {
+        if (this.timer <= 0) { this.timer = rand(1, 2.5); if (Math.random() < 0.5) this.dir *= -1; this.walking = Math.random() < 0.6; }
+        if (this.walking) this.walk(this.speed * 0.6, w, true);
+      }
+    } else if (this.state === 'alert') {
+      if (!p.dead) this.dir = sign(dx) || 1;
+      if (this.timer <= 0) { this.state = 'attack'; this.timer = 2.5; }
+    } else {
+      if (seen) { this.timer = 2.5; this.dir = sign(dx) || 1; }
+      if (this.timer <= 0 || p.dead) { this.state = 'idle'; this.timer = 1; }
+      else if (this.kind === 'bomber') {
+        this.dir = sign(dx) || this.dir;
+        this.walk(100, w, false);
+        if (this.hitWall && this.onGround) this.vy = -240;
+        if (Math.hypot(dx, p.cy - this.cy) < 22 && this.fuse < 0) this.fuse = 0.35;
+      } else {
+        if (Math.abs(dx) > 110 && this.speed) this.walk(this.speed, w, true);
+        if (seen && this.cool <= 0 && this.burst === 0) { this.burst = this.kind === 'heavy' ? 10 : this.kind === 'sniper' ? 1 : 3; this.cool = 0; }
+        if (this.burst > 0 && this.cool <= 0) {
+          this.burst--;
+          this.cool = this.burst ? (this.kind === 'heavy' ? 0.09 : 0.14) : this.rate;
+          const sp = this.kind === 'sniper' ? 360 : 190;
+          const y = this.y + (this.kind === 'heavy' ? 14 : 9);
+          const spread = this.kind === 'heavy' ? 28 : this.kind === 'sniper' ? 0 : 9;
+          game.bullets.push(new Bullet(this.cx + this.dir * 10, y, this.dir * sp, rand(-spread, spread), { friendly: false, life: 1.6, dig: this.kind === 'heavy' ? 1 : 0 }));
+          game.muzzle(this.cx + this.dir * 13, y); Sound.play('enemyShot');
+        }
+      }
+    }
+    if (this.fuse >= 0) { this.fuse -= dt; this.flash = (this.fuse * 20 | 0) % 2 ? 0.05 : 0; if (this.fuse < 0) this.die(0, game); }
+    this.fall(dt);
+    const vy = this.vy;
+    this.move(w, dt);
+    if (this.onGround && vy > 350) this.die(0, game);
+    if (this.y > w.h * D.TILE) this.dead = true;
+    this.anim += Math.abs(this.vx) * dt * 0.09;
+  }
+  walk(speed, w, careful) {
+    const ahead = this.cx + this.dir * (this.w / 2 + 3);
+    if (careful && this.onGround) {
+      // از لبهٔ پرتگاه نیفتد
+      if (!w.solidAt(ahead, this.y + this.h + 4) && !w.solidAt(ahead, this.y + this.h + 20)) { this.dir *= -1; return; }
+      if (w.solidAt(ahead, this.cy)) { this.dir *= -1; return; }
+    }
+    this.vx = this.dir * speed;
+  }
+  draw(g) {
+    const heavy = this.kind === 'heavy';
+    const f = !this.onGround ? 4 : this.vx ? (this.anim | 0) % 4 : 0;
+    g.save();
+    g.translate(Math.round(this.cx), Math.round(this.y + this.h));
+    const s = heavy ? 1.3 : 1;
+    g.scale(this.dir * s, s);
+    if (this.flash > 0) g.filter = 'brightness(3)';
+    g.drawImage(Sprites.man(this.kind, f), -12, -21);
+    g.restore();
+    if (this.state === 'alert' || this.fuse >= 0) {
+      const x = Math.round(this.cx), y = Math.round(this.y) - 16;
+      g.fillStyle = '#fff'; g.fillRect(x - 6, y, 12, 12); g.fillRect(x - 2, y + 12, 3, 2);
+      g.fillStyle = '#111'; g.fillRect(x - 1, y + 2, 3, 5); g.fillRect(x - 1, y + 8, 3, 2);
+    }
+  }
+}
+
+class Boss {
+  constructor(x, y) {
+    Object.assign(this, { x: x - 40, y: y - 20, w: 80, h: 34, hp: 120, maxHp: 120, t: 0, cool: 2, mode: 0, active: false, dead: false, flash: 0, dying: -1, homeY: y - 20, dir: -1, vx: 0, shots: 0, score: 5000 });
+  }
+  get cx() { return this.x + this.w / 2; }
+  get cy() { return this.y + this.h / 2; }
+  hurt(dmg, dir, game) {
+    if (!this.active || this.dying >= 0) return;
+    this.hp -= dmg; this.flash = 0.06; Sound.play('hit');
+    if (this.hp <= 0) { this.hp = 0; this.dying = 2.2; }
+  }
+  update(dt, game) {
+    this.t += dt; this.flash -= dt;
+    if (!this.active) return;
+    const p = game.player;
+    if (this.dying >= 0) {
+      this.dying -= dt; this.y += 28 * dt;
+      if (Math.random() < 0.18) game.explode(this.x + rand(0, this.w), this.y + rand(0, this.h), 24, true);
+      if (this.dying < 0) {
+        this.dead = true; game.score += this.score;
+        game.explode(this.cx, this.cy, 80, true); game.bossDefeated();
+      }
+      return;
+    }
+    const target = clamp(p.cx + Math.sin(this.t * 0.8) * 110, 202 * D.TILE, 244 * D.TILE);
+    this.vx += clamp(target - this.cx, -90, 90) * dt * 2; this.vx *= 1 - 1.5 * dt;
+    this.x += this.vx * dt;
+    this.dir = p.cx < this.cx ? -1 : 1;
+    const hover = this.mode === 1 ? this.homeY - 20 : this.homeY + 34;
+    this.y += (hover + Math.sin(this.t * 2.4) * 8 - this.y) * dt * 1.5;
+    this.cool -= dt;
+    if (this.cool <= 0 && !p.dead) {
+      const gx = this.cx + this.dir * 34, gy = this.y + 28;
+      if (this.mode === 0) {          // رگبار نشانه‌رو
+        const a = Math.atan2(p.cy - gy, p.cx - gx) + rand(-0.09, 0.09);
+        game.bullets.push(new Bullet(gx, gy, Math.cos(a) * 170, Math.sin(a) * 170, { friendly: false, life: 2.5, dig: 1 }));
+        Sound.play('enemyShot');
+        this.cool = 0.13; if (++this.shots >= 12) { this.shots = 0; this.mode = 1; this.cool = 1.2; }
+      } else {                        // بمباران
+        game.bombs.push({ x: this.cx, y: this.y + this.h, vy: 20, vx: this.vx * 0.5 });
+        this.cool = 0.4; if (++this.shots >= 5) {
+          this.shots = 0; this.mode = 0; this.cool = 1.6;
+          if (game.enemies.filter(e => e.kind === 'bomber' || e.kind === 'grunt').length < 3 && this.hp < this.maxHp * 0.7) {
+            const e = new Enemy(Math.random() < 0.5 ? 'bomber' : 'grunt', this.cx, this.y + this.h + 18);
+            e.alert(); game.enemies.push(e);
+          }
+        }
+      }
+    }
+  }
+  draw(g, t) {
+    const x = Math.round(this.x), y = Math.round(this.y);
+    g.save();
+    g.translate(x + 40, y);
+    g.scale(-this.dir, 1);              // دماغه رو به بازیکن
+    if (this.flash > 0) g.filter = 'brightness(2.4)';
+    const r = (a, b, c, d, col) => { g.fillStyle = col; g.fillRect(a, b, c, d); };
+    const spin = Math.abs(Math.sin(t * 30)) * 44 + 8;
+    r(-spin, -6, spin * 2, 2, '#c9ced6'); r(-2, -5, 4, 7, '#2d3138');
+    r(-30, 2, 48, 24, '#4c5636'); r(-38, 8, 10, 16, '#4c5636'); r(-30, 2, 48, 4, '#6f7c4d'); r(-30, 22, 48, 4, '#343c24');
+    r(-36, 10, 16, 9, '#8fd4e8'); r(-34, 10, 4, 9, '#d6f4ff');
+    r(18, 8, 28, 7, '#434c30'); r(42, -2, 7, 18, '#4c5636'); r(45, -8, 2, 22, '#c9ced6');
+    r(-8, 10, 12, 12, '#a3281d'); r(-4, 13, 4, 6, '#e8d9b0');
+    r(-26, 31, 40, 3, '#23262b'); r(-18, 26, 3, 6, '#23262b'); r(4, 26, 3, 6, '#23262b');
+    r(-42, 25, 20, 5, '#1d1f23');
+    g.restore();
+  }
+}
+</script>
+<script>
+'use strict';
+/* رسم پس‌زمینهٔ چندلایه، زمین، و رابط کاربری */
+const Render = (() => {
+  let layers = null;
+  function silhouettes(color, base, amp, palms, seed) {
+    const c = document.createElement('canvas'); c.width = 512; c.height = D.VIEW_H;
+    const g = c.getContext('2d'); g.fillStyle = color;
+    for (let x = 0; x < 512; x += 8) {
+      const k = x / 512 * Math.PI * 2;
+      const h = base + Math.round((Math.sin(k * 2 + seed) + Math.sin(k * 5 + seed * 2) * 0.5) * amp / 4) * 4 + Math.floor(hash(x, seed) * 3) * 4;
+      g.fillRect(x, D.VIEW_H - h, 8, h);
+    }
+    for (let i = 0; i < palms; i++) {
+      const x = Math.floor((i + hash(i, seed) * 0.6) * 512 / palms), top = D.VIEW_H - base - 24 - Math.floor(hash(seed, i) * 50);
+      g.fillRect(x, top, 5, D.VIEW_H - top);
+      for (let a = 0; a < 6; a++) {
+        const dir = a % 2 ? 1 : -1, lift = (a >> 1) * 6;
+        for (let s = 0; s < 7; s++) g.fillRect(x + dir * s * 4, top - lift + Math.floor(s * s * (0.5 + (2 - (a >> 1)) * 0.15)), 8, 6);
+      }
+    }
+    return c;
+  }
+  function init() {
+    layers = [
+      { img: silhouettes('#3d6f9e', 95, 24, 7, 3), p: 0.15 },
+      { img: silhouettes('#2c5378', 70, 22, 6, 11), p: 0.3 },
+      { img: silhouettes('#1f3c53', 38, 18, 8, 29), p: 0.5 },
+    ];
+  }
+  function background(g, camX, camY) {
+    const W = D.viewW, H = D.VIEW_H;
+    const sky = g.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, '#58a6e8'); sky.addColorStop(1, '#9fd0ee');
+    g.fillStyle = sky; g.fillRect(0, 0, W, H);
+    g.fillStyle = 'rgba(255,255,255,.35)';
+    for (let i = 0; i < 5; i++) {
+      const x = ((i * 160 - camX * 0.05) % 800 + 800) % 800 - 100, y = 20 + (i * 37) % 60;
+      g.fillRect(x, y, 70, 12); g.fillRect(x + 14, y - 8, 36, 8);
+    }
+    for (const L of layers) {
+      const ox = -Math.floor((camX * L.p) % 512), oy = Math.round(clamp((200 - camY) * L.p * 0.4, -10, 40));
+      for (let x = ox; x < W; x += 512) {
+        g.drawImage(L.img, x, oy);
+      }
+    }
+  }
+  function terrain(g, world, camX, camY) {
+    const S = D.TILE;
+    const x0 = Math.max(0, Math.floor(camX / S)), x1 = Math.min(world.w - 1, Math.ceil((camX + D.viewW) / S));
+    const y0 = Math.max(0, Math.floor(camY / S)), y1 = Math.min(world.h - 1, Math.ceil((camY + D.VIEW_H) / S));
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const i = world.i(x, y), px = x * S, py = y * S, t = world.tiles[i], b = world.back[i];
+      if (!t && b) g.drawImage(b === 2 ? Sprites.backWood() : Sprites.backWall(Math.floor(hash(x, y) * 4)), px, py);
+      if (world.ladders[i]) g.drawImage(Sprites.ladder(), px, py);
+      if (!t) continue;
+      g.drawImage(Sprites.tile(t, Math.floor(hash(x, y) * 4)), px, py);
+      if (t === T.DIRT) {
+        if (world.get(x, y - 1) === T.EMPTY) {          // چمن روی خاک
+          g.fillStyle = '#4f8f27'; g.fillRect(px, py, S, 4);
+          g.fillStyle = '#8fd13c'; g.fillRect(px, py - 1, S, 2);
+          for (let k = 0; k < 4; k++) {
+            const r = hash(x * 4 + k, y);
+            g.fillStyle = '#8fd13c'; g.fillRect(px + k * 4 + 1, py - 1 - Math.floor(r * 4), 1, Math.floor(r * 4));
+            g.fillStyle = '#4f8f27'; g.fillRect(px + k * 4 + 2, py + 3, 2, Math.floor(r * 5));
+          }
+        }
+        if (world.get(x, y + 1) === T.EMPTY && hash(x, y + 9) > 0.55) { g.fillStyle = '#3f6a22'; g.fillRect(px + 4, py + S, 2, 3 + Math.floor(hash(y, x) * 7)); }
+      }
+      if (world.hp[i] < TILE_HP[t]) { g.fillStyle = 'rgba(0,0,0,.5)'; g.fillRect(px + 4, py + 3, 2, 6); g.fillRect(px + 6, py + 8, 5, 2); }
+    }
+    for (const f of world.falling) {
+      const jitter = f.delay > 0 ? rand(-1, 1) : 0;
+      for (const c of f.cells) g.drawImage(Sprites.tile(c.t, 0), c.x * S + jitter, Math.round(c.y * S + f.off));
+    }
+  }
+
+  function text(g, str, x, y, size, color, align = 'center') {
+    g.font = `bold ${size}px Tahoma, sans-serif`; g.textAlign = align; g.textBaseline = 'middle'; g.direction = 'rtl';
+    g.fillStyle = '#000'; g.fillText(str, x + 1, y + 1);
+    g.fillStyle = color; g.fillText(str, x, y);
+    g.direction = 'ltr';
+  }
+
+  function hud(g, game) {
+    const p = game.player, W = D.viewW, H = D.VIEW_H;
+    g.fillStyle = 'rgba(0,0,0,.65)'; g.fillRect(4, 4, 112, 26);
+    g.fillStyle = '#2f8fe0'; g.fillRect(4, 4, 112, 1); g.fillRect(4, 29, 112, 1);
+    g.drawImage(Sprites.portrait(p.hero), 7, 7);
+    for (let i = 0; i < p.ammo; i++) { g.fillStyle = '#e9edf2'; g.fillRect(31 + i * 6, 8, 3, 8); g.fillStyle = '#f2b63a'; g.fillRect(31 + i * 6, 8, 3, 2); }
+    text(g, `جان ${game.lives}`, 112, 23, 9, '#fff', 'right');
+    text(g, HEROES[p.hero].name, 112, 12, 9, '#ffe14a', 'right');
+    text(g, String(game.score), W - 6, 11, 10, '#fff', 'right');
+    text(g, `نجات ${game.rescued}/${game.totalCages}`, W - 6, 24, 9, '#8fe0ff', 'right');
+    const boss = game.boss;
+    if (boss && boss.active && !boss.dead) {
+      const bw = Math.min(220, W - 180);
+      g.fillStyle = '#000'; g.fillRect((W - bw) / 2 - 1, 29, bw + 2, 7);
+      g.fillStyle = '#e0392b'; g.fillRect((W - bw) / 2, 30, bw * boss.hp / boss.maxHp, 5);
+    }
+    // دکمهٔ توقف
+    const L = Input.layout();
+    g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(L.pause.x - 10, 3, 20, 20);
+    g.fillStyle = '#fff'; g.fillRect(L.pause.x - 5, 8, 3, 10); g.fillRect(L.pause.x + 2, 8, 3, 10);
+    if (game.msgT > 0) text(g, game.msg, W / 2, 54, 12, '#ffe14a');
+    if (Input.usingTouch) touchControls(g, L);
+  }
+
+  function touchControls(g, L) {
+    const s = Input.state;
+    const circle = (x, y, r, on) => {
+      g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2);
+      g.fillStyle = on ? 'rgba(255,225,74,.55)' : 'rgba(0,0,0,.3)'; g.fill();
+      g.lineWidth = 1.5; g.strokeStyle = 'rgba(255,255,255,.55)'; g.stroke();
+    };
+    const P = L.pad;
+    circle(P.x, P.y, P.r, false);
+    const arrow = (dx, dy, on) => {
+      const x = P.x + dx * 29, y = P.y + dy * 29;
+      g.fillStyle = on ? '#ffe14a' : 'rgba(255,255,255,.75)';
+      g.beginPath(); g.moveTo(x + dx * 9, y + dy * 9); g.lineTo(x - dy * 8 - dx * 2, y + dx * 8 - dy * 2); g.lineTo(x + dy * 8 - dx * 2, y - dx * 8 - dy * 2); g.fill();
+    };
+    arrow(-1, 0, s.left); arrow(1, 0, s.right); arrow(0, -1, s.up); arrow(0, 1, s.down);
+    const labels = { fire: 'آتش', jump: 'پرش', knife: 'چاقو', special: 'ویژه' };
+    for (const b of L.buttons) { circle(b.x, b.y, b.r, s[b.id]); text(g, labels[b.id], b.x, b.y, b.r > 20 ? 11 : 9, '#fff'); }
+  }
+
+  return { init, background, terrain, hud, text };
+})();
+</script>
+<script>
+'use strict';
+/* حلقهٔ اصلی و قوانین بازی */
+class Game {
+  constructor() { this.state = 'title'; this.time = 0; this.load(); }
+
+  load() {
+    const level = buildLevel1();
+    this.level = level; this.world = level.world;
+    Object.assign(this, {
+      enemies: [], props: [], bullets: [], grenades: [], particles: [], bombs: [], pending: [], strikes: [],
+      score: 0, kills: 0, lives: 3, rescued: 0, totalCages: 0, shakeAmt: 0, msg: '', msgT: 0, respawnT: 0,
+      boss: null, chopper: null, endT: 0, elapsed: 0,
+    });
+    for (const t of level.things) {
+      const x = (t.x + 0.5) * D.TILE, y = t.y * D.TILE;
+      if (t.type === 'start') this.checkpoint = { x, y };
+      else if (ENEMY_TYPES[t.type]) this.enemies.push(new Enemy(t.type, x, y));
+      else if (t.type === 'cage') { this.props.push(new Cage(x, y)); this.totalCages++; }
+      else if (t.type === 'flag') this.props.push(new Flag(x, y));
+      else if (t.type === 'boss') { this.boss = new Boss(x, y); this.enemies.push(this.boss); }
+      else this.props.push(new Prop(t.type, x, y));
+    }
+    this.player = new Player(this.checkpoint.x, this.checkpoint.y, 'raad');
+    this.camX = 0; this.camY = this.player.y - D.VIEW_H * 0.6;
+  }
+
+  say(msg, t = 2.2) { this.msg = msg; this.msgT = t; }
+  shake(a) { this.shakeAmt = Math.min(8, Math.max(this.shakeAmt, a)); }
+  setCheckpoint(x, y) { this.checkpoint = { x, y }; Sound.play('flag'); this.say('ایست بازرسی ثبت شد'); }
+
+  rescue(cage) {
+    this.rescued++; this.lives++; this.score += 500; Sound.play('rescue');
+    const next = pick(Object.keys(HEROES).filter(h => h !== this.player.hero));
+    this.player.setHero(next); this.player.invul = Math.max(this.player.invul, 1);
+    this.say(`${HEROES[next].name} به تیم پیوست — ${HEROES[next].gun}`);
+    this.debris(cage.cx, cage.cy, ['#8a929d', '#4a5058'], 14);
+  }
+
+  playerDied() {
+    this.lives--; this.shake(5);
+    this.respawnT = 1.6;
+  }
+  respawn() {
+    if (this.lives <= 0) { this.state = 'over'; this.stateT = 0; return; }
+    let { x, y } = this.checkpoint;
+    // اگر زمین ایست بازرسی تخریب شده باشد، سکوی امن ساخته می‌شود
+    const tx = Math.floor(x / D.TILE), ty = Math.floor(y / D.TILE);
+    for (let dx = -1; dx <= 1; dx++) {
+      if (this.world.get(tx + dx, ty) === T.EMPTY) this.world.set(tx + dx, ty, T.STEEL);
+      for (let dy = 1; dy <= 2; dy++) if (this.world.get(tx + dx, ty - dy) !== T.STEEL) this.world.set(tx + dx, ty - dy, T.EMPTY);
+    }
+    const hero = pick(Object.keys(HEROES));
+    this.player = new Player(x, y, hero);
+    this.bullets = this.bullets.filter(b => b.friendly);
+    this.bombs = [];
+    for (const e of this.enemies) if (e instanceof Enemy && Math.abs(e.cx - x) < 130) { e.dead = true; }
+    this.say(`${HEROES[hero].name} وارد میدان شد`);
+  }
+
+  explode(x, y, r, safe) {   // safe: به بازیکن آسیب نمی‌زند
+    Sound.play('boom'); this.shake(r / 8);
+    const S = D.TILE, w = this.world;
+    for (let ty = Math.floor((y - r) / S); ty <= Math.floor((y + r) / S); ty++)
+      for (let tx = Math.floor((x - r) / S); tx <= Math.floor((x + r) / S); tx++)
+        if (Math.hypot((tx + 0.5) * S - x, (ty + 0.5) * S - y) < r) w.damage(tx, ty, 4, this);
+    const near = o => Math.hypot(o.cx - x, o.cy - y) < r + 6;
+    for (const e of this.enemies) if (!e.dead && e !== this.boss && near(e)) e.hurt(8, sign(e.cx - x), this);
+    // آسیب انفجار به رئیس
+    const b = this.boss;
+    if (b && !b.dead && b.dying < 0 && x > b.x - r * 0.6 && x < b.x + b.w + r * 0.6 && y > b.y - r * 0.6 && y < b.y + b.h + r * 0.6) b.hurt(9, 0, this);
+    for (const o of this.props) if (!o.dead && o.shootable && near(o)) o.hit(5, this);
+    const p = this.player;
+    if (!safe && !p.dead && Math.hypot(p.cx - x, p.cy - y) < r * 0.8) p.hurt(this);
+    for (let i = 0; i < r * 0.9; i++) {
+      const a = rand(0, 6.28), s = rand(20, r * 3);
+      this.particle(x + Math.cos(a) * 4, y + Math.sin(a) * 4, Math.cos(a) * s, Math.sin(a) * s - 20,
+        pick(['#fff3a0', '#ffb020', '#ff6a14', '#c2361a', '#8d8a85', '#55524e']), rand(0.2, 0.6), rand(3, 8), 40);
+    }
+    this.particles.push({ flash: true, x, y, r: r * 0.7, life: 0.08, max: 0.08 });
+  }
+
+  crush(box, vy) {
+    if (vy < 60) return;
+    for (const e of this.enemies) if (e instanceof Enemy && !e.dead && overlap(box, e)) e.die(0, this);
+    const p = this.player;
+    if (!p.dead && overlap(box, p)) { p.invul = 0; p.hurt(this); }
+    for (const o of this.props) if (!o.dead && o.shootable && overlap(box, o)) o.hit(5, this);
+  }
+
+  particle(x, y, vx, vy, color, life, size, grav) {
+    if (this.particles.length < 700) this.particles.push({ x, y, vx, vy, color, life, max: life, size, grav });
+  }
+  debris(x, y, colors, n) { for (let i = 0; i < n; i++) this.particle(x + rand(-6, 6), y + rand(-6, 6), rand(-80, 80), rand(-150, 20), pick(colors), rand(0.4, 0.9), irand(2, 4), 600); }
+  blood(x, y, dir, n) { for (let i = 0; i < n; i++) this.particle(x, y, dir * rand(20, 120) + rand(-30, 30), rand(-100, 30), pick(['#c01818', '#8a0e0e']), rand(0.3, 0.7), 2, 600); }
+  gore(x, y, dir) { this.blood(x, y, dir, 16); this.debris(x, y, ['#c01818', '#6a4a30', '#3a3526'], 7); }
+  muzzle(x, y) { this.particle(x, y, 0, 0, '#fff0a0', 0.045, 6, 0); }
+
+  airstrike(x) {
+    this.say('حملهٔ هوایی!', 1.2); Sound.play('alert');
+    for (let i = 0; i < 5; i++) this.strikes.push({ t: 0.35 + i * 0.12, x: x + (i - 2) * 30 });
+  }
+
+  bossDefeated() {
+    this.say('رئیس نابود شد! خودت را به هلیکوپتر برسان', 4);
+    const x = 222 * D.TILE;
+    this.chopper = { x: x + 220, y: 11 * D.TILE, targetX: x };
+    // اگر زیر نردبان خالی شده باشد، سکوی نجات ساخته می‌شود
+    for (let tx = 219; tx <= 225; tx++) this.world.set(tx, 18, T.STEEL);
+    for (let tx = 220; tx <= 224; tx++) for (let ty = 14; ty < 18; ty++) this.world.set(tx, ty, T.EMPTY);
+  }
+
+  update(dt) {
+    this.time += dt;
+    const P = Input.pressed, tapped = Input.taps.length > 0 || P.confirm;
+    if (this.state === 'title') { if (tapped) { this.state = 'play'; this.say(this.level.name, 3); goFullscreen(); } return; }
+    if (this.state === 'pause') {
+      const tap = Input.taps[0];
+      if (tap && tap.y > 150 && tap.y < 180) { this.load(); this.state = 'play'; }
+      else if (tap && tap.y > 182 && tap.y < 212) Sound.toggle();
+      else if (tap || P.pauseKey || P.confirm) this.state = 'play';
+      return;
+    }
+    if (this.state === 'over' || this.state === 'win') {
+      this.stateT += dt;
+      if (this.stateT > 1.2 && tapped) { this.load(); this.state = 'play'; this.say(this.level.name, 3); }
+      if (this.state === 'win') this.updateParticles(dt);
+      return;
+    }
+    if (P.pauseKey) { this.state = 'pause'; return; }
+
+    this.msgT -= dt; this.elapsed += dt;
+    const p = this.player;
+    if (this.state === 'play') p.update(dt, this);
+    if (p.dead) { this.respawnT -= dt; if (this.respawnT <= 0) this.respawn(); }
+
+    const camR = this.camX + D.viewW;
+    // فقط موجودات نزدیک دوربین فعال‌اند
+    for (const e of this.enemies) if (!e.dead && (e === this.boss || (e.x < camR + 60 && e.x > this.camX - 120))) e.update(dt, this);
+    if (this.boss && !this.boss.active && !this.boss.dead && p.cx > this.level.bossGate) { this.boss.active = true; this.say('هشدار: هلیکوپتر زرهی!', 3); }
+    for (const o of this.props) if (!o.dead && o.x < camR + 150 && o.x > this.camX - 200) o.update(dt, this);
+    for (const b of this.bullets) b.update(dt, this);
+    for (const g of this.grenades) g.update(dt, this);
+    for (const b of this.bombs) {
+      b.vy += 420 * dt; b.x += b.vx * dt; b.y += b.vy * dt;
+      if (this.world.solidAt(b.x, b.y) || (!p.dead && overlap({ x: b.x - 3, y: b.y - 3, w: 6, h: 6 }, p)) || b.y > this.world.h * D.TILE) { b.dead = true; this.explode(b.x, b.y, 28, false); }
+    }
+    for (const s of this.strikes) {
+      s.t -= dt;
+      if (s.t <= 0) {
+        let y = this.camY;
+        while (y < this.world.h * D.TILE && !this.world.solidAt(s.x, y + 8) && !this.enemies.some(e => !e.dead && overlap({ x: s.x - 6, y, w: 12, h: 8 }, e))) y += 8;
+        s.dead = true; this.explode(s.x, y, 38, true);
+      }
+    }
+    for (const q of this.pending) { q.t -= dt; if (q.t <= 0) { q.dead = true; this.explode(q.x, q.y, q.r, false); } }
+    this.world.update(dt, this);
+    this.updateParticles(dt);
+    for (const k of ['enemies', 'props', 'bullets', 'grenades', 'bombs', 'strikes', 'pending']) this[k] = this[k].filter(o => !o.dead);
+
+    // هلیکوپتر نجات
+    const c = this.chopper;
+    if (c) {
+      c.x += (c.targetX - c.x) * dt * 1.4;
+      if (this.state === 'play' && !p.dead && overlap({ x: c.x - 8, y: c.y + 20, w: 16, h: 90 }, p)) { this.state = 'escape'; this.endT = 0; Sound.play('win'); }
+    }
+    if (this.state === 'escape') {
+      this.endT += dt; c.targetX += 130 * dt; c.y -= 40 * dt;
+      p.x = c.x - p.w / 2; p.y = c.y + 50; p.vx = p.vy = 0; p.climbing = true; p.invul = 0;
+      if (Math.random() < 0.2) this.explode(this.camX + rand(0, D.viewW), rand(14, 19) * D.TILE, rand(24, 48), true);
+      if (this.endT > 3.2) { this.state = 'win'; this.stateT = 0; }
+    }
+
+    // دوربین
+    if (!p.dead && this.state === 'play') {
+      const tx = p.cx - D.viewW * 0.45 + p.dir * 36, ty = p.cy - D.VIEW_H * 0.55;
+      this.camX += (tx - this.camX) * Math.min(1, dt * 6);
+      this.camY += (ty - this.camY) * Math.min(1, dt * 5);
+    }
+    this.camX = clamp(this.camX, 0, this.world.w * D.TILE - D.viewW);
+    this.camY = clamp(this.camY, -16, this.world.h * D.TILE - D.VIEW_H);
+    this.shakeAmt = Math.max(0, this.shakeAmt - dt * 18);
+  }
+
+  updateParticles(dt) {
+    for (const q of this.particles) {
+      q.life -= dt;
+      if (q.flash) continue;
+      q.vy += q.grav * dt; q.x += q.vx * dt; q.y += q.vy * dt;
+      if (q.grav > 300 && this.world.solidAt(q.x, q.y)) { q.vx = 0; q.vy = 0; q.grav = 0; q.y = Math.floor(q.y / D.TILE) * D.TILE - 1; }
+    }
+    this.particles = this.particles.filter(q => q.life > 0);
+  }
+
+  draw(g) {
+    const sx = Math.round(rand(-this.shakeAmt, this.shakeAmt) * 0.7), sy = Math.round(rand(-this.shakeAmt, this.shakeAmt) * 0.7);
+    const cx = Math.round(this.camX) + sx, cy = Math.round(this.camY) + sy;
+    Render.background(g, cx, cy);
+    g.save();
+    g.translate(-cx, -cy);
+    Render.terrain(g, this.world, cx, cy);
+    const vis = o => o.x < cx + D.viewW + 40 && o.x + (o.w || 0) > cx - 40;
+    for (const o of this.props) if (vis(o)) o.draw(g, this.time);
+    for (const e of this.enemies) if (vis(e) && (e !== this.boss || e.active)) e.draw(g, this.time);
+    if (this.chopper) this.drawChopper(g);
+    this.player.draw(g);
+    for (const b of this.bullets) b.draw(g);
+    for (const n of this.grenades) n.draw(g);
+    for (const b of this.bombs) { g.fillStyle = '#1b1b1f'; g.fillRect(b.x - 3, b.y - 4, 6, 8); g.fillStyle = '#e0392b'; g.fillRect(b.x - 3, b.y - 6, 6, 2); }
+    for (const q of this.particles) {
+      if (q.flash) { g.fillStyle = 'rgba(255,250,220,.85)'; g.beginPath(); g.arc(q.x, q.y, q.r, 0, 6.3); g.fill(); continue; }
+      g.fillStyle = q.color;
+      const s = q.grav === 40 ? q.size * (q.life / q.max) + 1 : q.size;
+      g.fillRect(Math.round(q.x - s / 2), Math.round(q.y - s / 2), Math.ceil(s), Math.ceil(s));
+    }
+    g.restore();
+    if (this.state !== 'title') Render.hud(g, this);
+    this.overlay(g);
+  }
+
+  drawChopper(g) {
+    const c = this.chopper, x = Math.round(c.x), y = Math.round(c.y);
+    const r = (a, b, w, h, col) => { g.fillStyle = col; g.fillRect(x + a, y + b, w, h); };
+    const spin = Math.abs(Math.sin(this.time * 30)) * 40 + 8;
+    r(-spin, -16, spin * 2, 2, '#e8ecf0'); r(-2, -15, 4, 7, '#2d3138');
+    r(-26, -8, 46, 22, '#19807a'); r(-26, -8, 46, 4, '#27b3a8'); r(-34, -2, 8, 14, '#19807a');
+    r(-32, 0, 14, 8, '#bfeefc'); r(20, -2, 28, 6, '#146660'); r(44, -12, 6, 18, '#19807a');
+    r(-22, 18, 38, 3, '#23262b');
+    r(-6, 14, 2, 96, '#c9a05a'); r(5, 14, 2, 96, '#c9a05a');
+    for (let i = 20; i < 110; i += 8) r(-4, i, 9, 2, '#e8c47a');
+  }
+
+  overlay(g) {
+    const W = D.viewW, H = D.VIEW_H, mid = W / 2;
+    const dim = a => { g.fillStyle = `rgba(5,10,16,${a})`; g.fillRect(0, 0, W, H); };
+    if (this.state === 'title') {
+      dim(0.6);
+      g.fillStyle = '#19b3a6'; g.beginPath(); g.moveTo(mid, 22); g.lineTo(mid + 26, 66); g.lineTo(mid - 26, 66); g.fill();
+      g.fillStyle = '#0b1218'; g.beginPath(); g.moveTo(mid, 38); g.lineTo(mid + 12, 59); g.lineTo(mid - 12, 59); g.fill();
+      Render.text(g, 'DELTA STRIKE', mid, 88, 28, '#ffe14a');
+      Render.text(g, 'مرحلهٔ ۱ — اردوگاه جنگلی', mid, 112, 11, '#fff');
+      Object.keys(HEROES).forEach((h, i) => {
+        const x = mid - 90 + i * 60;
+        g.drawImage(Sprites.man(h, 0), x - 18, 126, 36, 33);
+        Render.text(g, HEROES[h].name, x, 170, 10, '#8fe0ff');
+      });
+      if ((this.time * 2 | 0) % 2 === 0) Render.text(g, 'برای شروع لمس کن', mid, 192, 13, '#fff');
+      Render.text(g, 'کیبورد: جهت‌ها • Space پرش • J آتش • L ویژه • I چاقو', mid, 222, 8, '#9fb2c2');
+    } else if (this.state === 'pause') {
+      dim(0.7);
+      Render.text(g, 'توقف', mid, 70, 22, '#ffe14a');
+      Render.text(g, 'برای ادامه لمس کن', mid, 110, 12, '#fff');
+      Render.text(g, '↻ شروع دوباره', mid, 165, 12, '#ff9a8a');
+      Render.text(g, Sound.muted ? 'صدا: خاموش' : 'صدا: روشن', mid, 197, 12, '#8fe0ff');
+    } else if (this.state === 'over') {
+      dim(0.75);
+      Render.text(g, 'ماموریت شکست خورد', mid, 90, 20, '#ff6a5a');
+      Render.text(g, `امتیاز: ${this.score}`, mid, 124, 12, '#fff');
+      Render.text(g, 'برای تلاش دوباره لمس کن', mid, 165, 12, '#ffe14a');
+    } else if (this.state === 'win') {
+      dim(0.7);
+      Render.text(g, 'منطقه آزاد شد!', mid, 60, 24, '#ffe14a');
+      const m = Math.floor(this.elapsed / 60), s = String(Math.floor(this.elapsed % 60)).padStart(2, '0');
+      [`امتیاز: ${this.score}`, `دشمنان: ${this.kills}`, `اسیران آزادشده: ${this.rescued} از ${this.totalCages}`, `زمان: ${m}:${s}`]
+        .forEach((t, i) => Render.text(g, t, mid, 100 + i * 20, 12, '#fff'));
+      Render.text(g, 'برای بازی دوباره لمس کن', mid, 200, 12, '#8fe0ff');
+    }
+  }
+}
+
+function goFullscreen() {
+  if (!Input.usingTouch) return;
+  const el = document.documentElement;
+  try {
+    const p = el.requestFullscreen && el.requestFullscreen();
+    if (p) p.then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {})).catch(() => {});
+  } catch (_) { /* روی بعضی گوشی‌ها در دسترس نیست */ }
+}
+
+(function main() {
+  const canvas = document.getElementById('game');
+  const g = canvas.getContext('2d');
+  let portrait = false;
+  function resize() {
+    const w = window.innerWidth || 800, h = window.innerHeight || 450;
+    portrait = h > w * 1.05;
+    D.viewW = Math.round(clamp(D.VIEW_H * w / h, 320, 560));
+    canvas.width = D.viewW; canvas.height = D.VIEW_H;
+    g.imageSmoothingEnabled = false;
+  }
+  window.addEventListener('resize', resize);
+  resize();
+  Input.attach(canvas);
+  Render.init();
+  const game = new Game();
+  window.__game = game;   // برای تست خودکار
+  let last = performance.now(), acc = 0;
+  function frame(now) {
+    acc += Math.min(0.1, (now - last) / 1000); last = now;
+    if (portrait) {
+      acc = 0;
+      // در حالت عمودی بازی متوقف می‌شود
+      canvas.width = 240; canvas.height = Math.round(240 * window.innerHeight / window.innerWidth);
+      g.fillStyle = '#0b1218'; g.fillRect(0, 0, canvas.width, canvas.height);
+      Render.text(g, '⟳ گوشی را افقی بگیر', 120, canvas.height / 2, 16, '#ffe14a');
+    } else {
+      if (canvas.width !== D.viewW) resize();
+      while (acc >= D.STEP) {
+        Input.update(); game.update(D.STEP); Input.consume(); acc -= D.STEP;
+      }
+      g.imageSmoothingEnabled = false;
+      game.draw(g);
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

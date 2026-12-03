@@ -1,0 +1,201 @@
+'use strict';
+/* پایهٔ موجودات فیزیکی، گلوله‌ها، انفجار و اشیای صحنه */
+class Body {
+  constructor(x, y, w, h) {
+    Object.assign(this, { x, y, w, h, vx: 0, vy: 0, onGround: false, hitWall: 0, dead: false });
+  }
+  get cx() { return this.x + this.w / 2; }
+  get cy() { return this.y + this.h / 2; }
+  // حرکت با برخورد تایلی، در گام‌های کوچک تا از دیوار رد نشود
+  move(world, dt) {
+    this.hitWall = 0; this.onGround = false;
+    let dx = this.vx * dt, dy = this.vy * dt;
+    const steps = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / 6));
+    dx /= steps; dy /= steps;
+    for (let s = 0; s < steps; s++) {
+      if (dx) {
+        if (world.rectSolid(this.x + dx, this.y, this.w, this.h)) {
+          this.hitWall = sign(dx);
+          this.x = dx > 0 ? Math.floor((this.x + this.w + dx) / D.TILE) * D.TILE - this.w
+                          : Math.floor((this.x + dx) / D.TILE + 1) * D.TILE;
+          dx = 0; this.vx = 0;
+        } else this.x += dx;
+      }
+      if (dy) {
+        if (world.rectSolid(this.x, this.y + dy, this.w, this.h)) {
+          if (dy > 0) { this.onGround = true; this.y = Math.floor((this.y + this.h + dy) / D.TILE) * D.TILE - this.h; }
+          else this.y = Math.floor((this.y + dy) / D.TILE + 1) * D.TILE;
+          dy = 0; this.vy = 0;
+        } else this.y += dy;
+      }
+    }
+    if (!this.onGround && this.vy >= 0 && world.rectSolid(this.x, this.y + 1, this.w, this.h)) this.onGround = true;
+  }
+  fall(dt) { this.vy = Math.min(this.vy + D.GRAVITY * dt, 420); }
+}
+
+class Bullet {
+  constructor(x, y, vx, vy, opt) {
+    Object.assign(this, { x, y, vx, vy, friendly: true, dmg: 1, dig: 1, life: 0.8, kind: 'bullet', dead: false }, opt);
+  }
+  update(dt, game) {
+    this.life -= dt;
+    if (this.life <= 0) { this.dead = true; if (this.kind === 'rocket') game.explode(this.x, this.y, 34, this.friendly); return; }
+    if (this.kind === 'flame') { this.vy -= 60 * dt; this.vx *= 1 - 2.2 * dt; }
+    const steps = Math.ceil(Math.max(Math.abs(this.vx), Math.abs(this.vy)) * dt / 5) || 1;
+    for (let s = 0; s < steps && !this.dead; s++) {
+      this.x += this.vx * dt / steps; this.y += this.vy * dt / steps;
+      this.collide(game);
+    }
+    if (this.kind === 'rocket' && Math.random() < 0.7) game.particle(this.x - sign(this.vx) * 6, this.y, rand(-10, 10), rand(-20, 5), '#cfcfc8', 0.35, 3, 0);
+  }
+  collide(game) {
+    const w = game.world;
+    const box = { x: this.x - 2, y: this.y - 2, w: 4, h: 4 };
+    if (this.friendly) {
+      for (const e of game.enemies) {
+        if (e.dead || !overlap(box, e) || (this.hitSet && this.hitSet.has(e))) continue;
+        if (this.kind === 'rocket') return this.blow(game);
+        e.hurt(this.dmg, sign(this.vx), game);
+        if (this.kind === 'flame') { (this.hitSet || (this.hitSet = new Set())).add(e); continue; }
+        this.dead = true; return;
+      }
+    } else {
+      const p = game.player;
+      if (!p.dead && overlap(box, p)) { this.dead = true; p.hurt(game); return; }
+    }
+    for (const o of game.props) {
+      if (o.dead || !o.shootable || !overlap(box, o)) continue;
+      if (this.kind === 'rocket') return this.blow(game);
+      o.hit(this.dmg, game, sign(this.vx));
+      if (this.kind !== 'flame') this.dead = true;
+      return;
+    }
+    const tx = Math.floor(this.x / D.TILE), ty = Math.floor(this.y / D.TILE);
+    if (w.get(tx, ty) !== T.EMPTY) {
+      if (this.kind === 'rocket') return this.blow(game);
+      this.dead = true;
+      if (this.kind === 'flame') { const t = w.get(tx, ty); if (t === T.WOOD || t === T.THATCH) w.damage(tx, ty, 1, game); return; }
+      if (this.dig > 0) { w.damage(tx, ty, this.dig, game); Sound.play('dig'); }
+      game.particle(this.x - sign(this.vx) * 3, this.y, -this.vx * 0.1, rand(-60, 20), '#ffd76a', 0.2, 2, 300);
+    }
+  }
+  blow(game) { this.dead = true; game.explode(this.x, this.y, 36, this.friendly); }
+  draw(g) {
+    if (this.kind === 'flame') {
+      const s = 3 + (0.45 - this.life) * 14;
+      g.fillStyle = this.life > 0.28 ? '#fff0a0' : this.life > 0.14 ? '#ff9a1e' : '#c2361a';
+      g.fillRect(this.x - s / 2, this.y - s / 2, s, s);
+    } else if (this.kind === 'rocket') {
+      g.fillStyle = '#3b4a2a'; g.fillRect(this.x - 5, this.y - 2, 10, 4);
+      g.fillStyle = '#ff9a1e'; g.fillRect(this.x - sign(this.vx) * 8 - 2, this.y - 1, 4, 2);
+    } else {
+      g.fillStyle = this.friendly ? '#fff3b0' : '#ff7048';
+      g.fillRect(this.x - 4, this.y - 1, 8, 2);
+    }
+  }
+}
+
+class Grenade extends Body {
+  constructor(x, y, dir, kind) {
+    super(x, y, 6, 6);
+    this.vx = dir * (kind === 'dynamite' ? 120 : 180); this.vy = -190; this.fuse = kind === 'dynamite' ? 1.5 : 1.0;
+    this.kind = kind;
+  }
+  update(dt, game) {
+    this.fall(dt);
+    const vx = this.vx, vy = this.vy;
+    this.move(game.world, dt);
+    if (this.hitWall) this.vx = -vx * 0.5;
+    if (this.onGround) { this.vy = vy > 80 ? -vy * 0.4 : 0; this.vx *= 0.85; }
+    this.fuse -= dt;
+    if (this.fuse <= 0 || this.y > game.world.h * D.TILE) { this.dead = true; game.explode(this.cx, this.cy, this.kind === 'dynamite' ? 58 : 42, true); }
+  }
+  draw(g) {
+    g.fillStyle = this.kind === 'dynamite' ? '#d1342a' : '#2f4a24';
+    g.fillRect(this.x, this.y, 6, 6);
+    g.fillStyle = (this.fuse * 12 | 0) % 2 ? '#fff' : '#ffb020';
+    g.fillRect(this.x + 2, this.y - 3, 2, 3);
+  }
+}
+
+/* بشکهٔ قرمز، کپسول گاز، جعبه */
+class Prop extends Body {
+  constructor(kind, x, floor) {
+    const size = { barrel: [12, 16], propane: [12, 18], crate: [14, 14] }[kind];
+    super(x - size[0] / 2, floor - size[1], size[0], size[1]);
+    Object.assign(this, { kind, hp: kind === 'crate' ? 3 : 1, shootable: true, fuse: -1, flying: false });
+  }
+  hit(dmg, game) {
+    if (this.dead) return;
+    this.hp -= dmg;
+    if (this.hp > 0) return;
+    if (this.kind === 'crate') { this.dead = true; game.debris(this.cx, this.cy, ['#a8703a', '#5e3a18'], 12); }
+    else if (this.kind === 'barrel') { if (this.fuse < 0) this.fuse = 0.12; }
+    else if (!this.flying) { this.flying = true; this.fuse = 1.1; this.vy = -60; Sound.play('hiss'); }
+  }
+  update(dt, game) {
+    if (this.flying) {
+      this.vy -= 380 * dt; this.vx += rand(-300, 300) * dt;
+      const before = this.vy;
+      this.move(game.world, dt);
+      game.particle(this.cx, this.y + this.h, rand(-30, 30), rand(80, 160), pick(['#ffdd55', '#ff8a1e', '#ddd']), 0.25, 3, 0);
+      if (this.vy === 0 && before < -100) this.fuse = 0;
+    } else {
+      this.fall(dt);
+      const v = this.vy;
+      this.move(game.world, dt);
+      if (this.onGround && v > 300) this.hit(9, game);
+    }
+    if (this.fuse >= 0) {
+      this.fuse -= dt;
+      if (this.fuse < 0) { this.dead = true; game.explode(this.cx, this.cy, this.kind === 'propane' ? 54 : 46, true); }
+    }
+    if (this.y > game.world.h * D.TILE) this.dead = true;
+  }
+  draw(g) { g.drawImage(Sprites[this.kind](), Math.round(this.x), Math.round(this.y)); }
+}
+
+/* قفس اسیر: لمس کن تا آزاد شود، جان اضافه می‌گیری و قهرمان عوض می‌شود */
+class Cage extends Body {
+  constructor(x, floor) { super(x - 11, floor - 24, 22, 24); this.shootable = false; this.t = rand(0, 6); }
+  update(dt, game) {
+    this.t += dt; this.fall(dt); this.move(game.world, dt);
+    const p = game.player;
+    if (!p.dead && overlap(this, p)) { this.dead = true; game.rescue(this); }
+    if (this.y > game.world.h * D.TILE) this.dead = true;
+  }
+  draw(g) {
+    const x = Math.round(this.x), y = Math.round(this.y);
+    g.drawImage(Sprites.man('hostage', 0), x - 1, y);
+    g.drawImage(Sprites.cage(), x, y);
+    const by = y - 14 + Math.round(Math.sin(this.t * 4) * 1.5);
+    g.fillStyle = '#fff'; g.fillRect(x - 2, by, 27, 11); g.fillRect(x + 9, by + 11, 4, 2);
+    g.fillStyle = '#12877e'; g.font = 'bold 8px Tahoma, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText('نجات', x + 11.5, by + 6);
+  }
+}
+
+class Flag {
+  constructor(x, floor) { Object.assign(this, { x: x - 8, y: floor - 40, w: 18, h: 40, raised: 0, active: false, shootable: false, dead: false, floor }); }
+  update(dt, game) {
+    if (!this.active && !game.player.dead && overlap(this, game.player)) {
+      this.active = true; game.setCheckpoint(this.x + 8, this.floor);
+    }
+    if (this.active) this.raised = Math.min(1, this.raised + dt * 1.6);
+  }
+  draw(g, t) {
+    const x = Math.round(this.x + 3), y = Math.round(this.y);
+    g.fillStyle = '#9aa2ad'; g.fillRect(x, y, 2, 40);
+    g.fillStyle = '#e0b83a'; g.fillRect(x - 1, y - 2, 4, 3);
+    const fy = y + 24 - Math.round(this.raised * 23);
+    for (let i = 0; i < 18; i++) {
+      const wave = this.active ? Math.round(Math.sin(t * 8 - i * 0.5) * 1.2) : 0;
+      g.fillStyle = this.active ? '#19b3a6' : '#6d6d66'; g.fillRect(x + 2 + i, fy + wave, 1, 12);
+      if (this.active && Math.abs(i - 9) < 5) {   // نشان مثلثی دلتا
+        const hh = 5 - Math.abs(i - 9);
+        g.fillStyle = '#fff'; g.fillRect(x + 2 + i, fy + wave + 8 - hh, 1, hh);
+      }
+    }
+  }
+}
