@@ -50,8 +50,14 @@ class Player extends Body {
     if (this.onGround) { this.coyote = 0.09; this.jumps = 0; } else this.coyote -= dt;
     if (P.jump) this.buffer = 0.12; else this.buffer -= dt;
 
+    const wasWall = this.wall;
     this.wall = 0;
     if (!this.onGround && !this.climbing && move && w.rectSolid(this.x + move, this.y + 2, this.w, this.h - 6)) this.wall = move;
+
+    // رسیدن به لبه هنگام بالا رفتن از دیوار: خودش را بالا می‌کشد
+    if (wasWall && !this.wall && move === wasWall && !this.onGround && !this.climbing && this.vy < 0) {
+      this.vy = -250; game.dust(this.cx + move * 5, this.y + this.h, 3);
+    }
 
     if (this.climbing) {
       this.vy = ((I.down ? 1 : 0) - (I.up ? 1 : 0)) * 100;
