@@ -42,10 +42,10 @@ const Sprites = (() => {
 
   // حالت پاها: [x پای عقب، بالا آمدن، x پای جلو، بالا آمدن]
   const POSES = {
-    idle0: [11, 0, 20, 0], idle1: [11, 0, 20, 0],
-    run0: [8, 0, 23, 1], run1: [14, 3, 18, 0], run2: [23, 1, 8, 0], run3: [18, 0, 14, 3],
-    jump: [11, 4, 21, 2], fall: [9, 1, 22, 3], land: [8, 0, 22, 0],
-    climb0: [11, 4, 20, 0], climb1: [11, 0, 20, 4], wall: [15, 3, 20, 0],
+    idle0: [13, 0, 19, 0], idle1: [13, 0, 19, 0],
+    run0: [10, 0, 22, 1], run1: [15, 3, 18, 0], run2: [22, 1, 10, 0], run3: [18, 0, 15, 3],
+    jump: [13, 4, 20, 2], fall: [11, 1, 21, 3], land: [11, 0, 21, 0],
+    climb0: [13, 4, 19, 0], climb1: [13, 0, 19, 4], wall: [16, 3, 19, 0],
   };
   const tint = (hex, k) => {
     const n = parseInt(hex.slice(1).replace(/^(.)(.)(.)$/, '$1$1$2$2$3$3'), 16);
@@ -61,27 +61,21 @@ const Sprites = (() => {
       const y = (pose === 'idle1' || pose === 'run1' || pose === 'run3') ? 1 : pose === 'land' ? 3 : 0;
       const leg = (x, lift, dark) => {
         const top = 24 + Math.min(y, 2) - Math.min(lift, 2), col = dark ? tint(L.pants, -0.3) : L.pants;
-        r(x, top, 6, 31 - lift - top, col); r(x, top, 2, 31 - lift - top, tint(col, 0.18)); r(x + 2, top + 2, 4, 1, tint(col, -0.35));
-        r(x, 29 - lift, 7, 4, '#221710'); r(x + 4, 29 - lift, 3, 1, '#5a4430'); r(x, 32 - lift, 8, 1, '#0e0906');
+        r(x, top, 4, 31 - lift - top, col); r(x, top, 1, 31 - lift - top, tint(col, 0.18)); r(x + 1, top + 2, 3, 1, tint(col, -0.35));
+        r(x, 29 - lift, 5, 4, '#221710'); r(x + 3, 29 - lift, 2, 1, '#5a4430'); r(x, 32 - lift, 6, 1, '#0e0906');
       };
       leg(bx, bl, true); leg(fx, fl, false);
-      const tx = 9 - wd, tw = 17 + wd * 2, v = L.vest;
+      const tx = 13 - wd, tw = 11 + wd * 2, v = L.vest;
       // کوله یا مخزن پشت
       const packCol = L.tank || (L.mask ? null : tint(v, -0.18));
-      if (packCol) {
-        r(tx - 5, 12 + y, 7, 11, packCol); r(tx - 5, 12 + y, 7, 2, tint(packCol, 0.3)); r(tx - 5, 20 + y, 7, 3, tint(packCol, -0.3));
-        r(tx - 4, 10 + y, 5, 2, '#6a5a38'); r(tx - 3, 16 + y, 3, 2, '#d9b24a');
-      }
-      r(tx - 1, 14 + y, 5, 8, L.shade); r(tx - 1, 14 + y, 5, 3, tint(v, -0.15));          // بازوی عقب
-      // تنهٔ ذوزنقه‌ای
+      if (packCol) { r(tx - 3, 14 + y, 4, 8, packCol); r(tx - 3, 14 + y, 4, 1, tint(packCol, 0.3)); r(tx - 3, 20 + y, 4, 2, tint(packCol, -0.3)); }
+      r(tx - 1, 14 + y, 3, 8, L.shade); r(tx - 1, 14 + y, 3, 3, tint(v, -0.15));          // بازوی عقب
       r(tx, 13 + y, tw, 7, v); r(tx + 1, 20 + y, tw - 2, 5, L.vestD);
-      r(tx, 13 + y, tw, 2, tint(v, 0.28)); r(tx + tw - 3, 15 + y, 3, 5, tint(v, -0.18));
-      r(tx + 3, 16 + y, 5, 4, tint(v, -0.2)); r(tx + 10, 16 + y, 5, 4, tint(v, -0.2));
-      r(tx + 3, 16 + y, 5, 1, tint(v, 0.2)); r(tx + 10, 16 + y, 5, 1, tint(v, 0.2));
-      r(tx + 1, 23 + y, tw - 2, 2, '#2a1c10'); r(17, 23 + y, 3, 2, '#d9b24a'); r(tx + 2, 23 + y, 3, 3, '#6a5030'); r(tx + tw - 5, 23 + y, 3, 3, '#6a5030');
-      for (let i = 0; i < 6; i++) r(tx + 2 + i * 2, 14 + y + i, 2, 1, i % 2 ? '#e8b83a' : '#8a6a1e');   // نوار فشنگ
-      r(tx - 2, 12 + y, 6, 4, tint(v, 0.1)); r(tx - 2, 12 + y, 6, 1, tint(v, 0.4));          // شانه‌بند
-      if (L.tnt) { for (let i = 0; i < 5; i++) { r(tx + 1 + i * 3, 15 + y, 2, 7, '#ecd89c'); r(tx + 1 + i * 3, 14 + y, 1, 1, '#ff8a1e'); } r(tx, 18 + y, tw, 2, '#15100c'); }
+      r(tx, 13 + y, tw, 1, tint(v, 0.28)); r(tx + tw - 2, 15 + y, 2, 5, tint(v, -0.18));
+      r(tx + 2, 17 + y, 3, 3, tint(v, -0.2)); r(tx + tw - 4, 17 + y, 3, 3, tint(v, -0.2));
+      r(tx + 1, 23 + y, tw - 2, 2, '#2a1c10'); r(18, 23 + y, 2, 2, '#d9b24a');
+      for (let i = 0; i < 5; i++) r(tx + 1 + i * 2, 14 + y + i, 2, 1, i % 2 ? '#e8b83a' : '#8a6a1e');   // نوار فشنگ
+      if (L.tnt) { for (let i = 0; i < 4; i++) { r(tx + 1 + i * 3, 15 + y, 2, 7, '#ecd89c'); r(tx + 1 + i * 3, 14 + y, 1, 1, '#ff8a1e'); } r(tx, 18 + y, tw, 2, '#15100c'); }
       // سرِ کوچک‌تر با فک چهارگوش
       const face = L.mask || L.skin;
       r(16, 11 + y, 7, 3, L.mask || L.shade);
@@ -116,7 +110,7 @@ const Sprites = (() => {
     return get('arm:' + kind, 48, 22, r => {
       const L = LOOKS[kind];
       const hand = (x, y) => { r(x, y, 5, 5, L.skin); r(x, y, 5, 1, tint(L.skin, 0.25)); r(x, y + 4, 5, 1, L.shade); r(x + 2, y + 1, 1, 3, L.shade); };
-      const armBase = () => { r(4, 5, 8, 6, L.vest); r(4, 5, 8, 2, tint(L.vest, 0.3)); r(6, 10, 7, 6, L.skin); r(6, 10, 7, 1, tint(L.skin, 0.25)); r(9, 13, 9, 4, L.skin); r(6, 15, 12, 2, L.shade); };
+      const armBase = () => { r(6, 6, 5, 5, L.vest); r(6, 6, 5, 1, tint(L.vest, 0.3)); r(7, 10, 4, 5, L.skin); r(9, 13, 8, 3, L.skin); r(7, 15, 10, 1, L.shade); };
       const metal = (x, y, w, h, c) => { r(x, y, w, h, c); r(x, y, w, 1, tint(c, 0.4)); r(x, y + h - 1, w, 1, tint(c, -0.4)); };
       switch (kind) {
         case 'raad': armBase(); metal(6, 9, 7, 4, '#6a4424'); metal(12, 7, 17, 7, '#454852'); metal(29, 8, 9, 3, '#2c2e36'); r(36, 7, 2, 5, '#17181c');

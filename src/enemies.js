@@ -130,7 +130,7 @@ class Enemy extends Body {
     if (this.flash > 0) g.filter = 'brightness(3)';
     else if (this.burning > 0) g.filter = 'brightness(.55) sepia(1) saturate(4)';
     g.drawImage(Sprites.man(this.kind, pose), -18, -33);
-    if (this.kind !== 'bomber' && !(this.burning > 0)) g.drawImage(Sprites.arm(this.kind), -12 - (this.kick || 0), -23);
+    if (this.kind !== 'bomber' && !(this.burning > 0)) g.drawImage(Sprites.arm(this.kind), -10 - (this.kick || 0), -22, 39, 18);
     g.restore();
     if ((this.state === 'alert' && !(this.burning > 0)) || this.fuse >= 0) {
       const x = Math.round(this.cx), y = Math.round(this.y) - 28;

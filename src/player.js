@@ -170,7 +170,8 @@ class Player extends Body {
     g.drawImage(Sprites.man(this.hero, pose), -18, -33);
 
     const bob = pose === 'land' ? 3 : (pose === 'run1' || pose === 'run3' || pose === 'idle1') ? 1 : 0;
-    g.translate(-4, -15 + bob);                    // شانه
+    g.translate(-3, -15 + bob);                    // شانه
+    g.scale(0.82, 0.82);
     if (this.knifeT > 0) {
       const t = 1 - this.knifeT / 0.26;            // ۰ تا ۱: عقب‌بردن، ضربه، برگشت
       const a = t < 0.25 ? -2.2 * (t / 0.25) : t < 0.6 ? -2.2 + 3.1 * ((t - 0.25) / 0.35) : 0.9 * (1 - (t - 0.6) / 0.4);

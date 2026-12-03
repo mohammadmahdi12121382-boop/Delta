@@ -143,7 +143,7 @@ const Render = (() => {
   function hero(g, id, x, y, s) {
     g.save(); g.translate(x, y); g.scale(s, s);
     g.drawImage(Sprites.man(id, 'idle0'), -18, -33);
-    g.drawImage(Sprites.arm(id), -12, -23);
+    g.drawImage(Sprites.arm(id), -10, -22, 39, 18);
     g.restore();
   }
   function decor(g, world, list, camX) {
