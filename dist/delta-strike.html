@@ -167,7 +167,7 @@ const Input = (() => {
       if (t) Object.assign(t, toLogical(e));
     });
     const end = e => touches.delete(e.pointerId);
-    canvas.addEventListener('pointerup', end);
+    canvas.addEventListener('pointerup', e => { Sound.unlock(); end(e); });   // iOS صدا را با برداشتن انگشت باز می‌کند
     canvas.addEventListener('pointercancel', end);
     canvas.addEventListener('contextmenu', e => e.preventDefault());
   }
