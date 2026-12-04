@@ -27,27 +27,29 @@ const Sprites = (() => {
   }
 
   const LOOKS = {
-    raad:   { skin: '#e8ac7c', shade: '#b97a52', hair: '#241710', vest: '#4a7a3a', vestD: '#31552a', pants: '#5a5236', band: '#f2c230', stubble: true },
-    kooh:   { skin: '#a9714a', shade: '#7d4e30', hair: '#3a2314', vest: '#8a6436', vestD: '#5e4222', pants: '#33455c', beard: true, bald: true, scar: true, wide: 2 },
-    shoale: { skin: '#f2c59c', shade: '#c9916a', hair: '#d4481c', vest: '#b8472a', vestD: '#7d2c18', pants: '#34343e', goggles: true, long: true, tank: '#e0aa22' },
-    tir:    { skin: '#dc9e70', shade: '#aa7048', hair: '#8c8c8c', vest: '#34587a', vestD: '#223b54', pants: '#3d4a30', cap: '#2a486a', mustache: true, wide: 1 },
-    sayeh:  { skin: '#d9a47e', shade: '#a87454', hair: '#e9eef2', vest: '#3b3150', vestD: '#251e36', pants: '#26222f', scarf: '#17b3a4', long: true },
-    oghab:  { skin: '#c68c60', shade: '#96623e', hair: '#4a3018', vest: '#6c7246', vestD: '#484e2c', pants: '#4c452e', hat: '#8a7d4c', paint: '#3f5a2a' },
-    nila:   { skin: '#d89a74', shade: '#a86c4c', hair: '#8a3fb0', vest: '#e0701c', vestD: '#a84c0e', pants: '#2c3c4c', long: true },
-    poolad: { skin: '#8a5a3c', shade: '#644028', hair: '#222', vest: '#7c8894', vestD: '#535e6a', pants: '#3a3a40', beard: true, helmet: '#e8b020', wide: 2 },
-    meh:    { skin: '#e4b48c', shade: '#b4845c', hair: '#1c2428', vest: '#2f5a58', vestD: '#1e3c3c', pants: '#22302e', halfmask: '#8aa8a4' },
-    azar:   { skin: '#c8906a', shade: '#98644a', hair: '#bfe8ff', vest: '#2c2c3a', vestD: '#1a1a26', pants: '#3c3418', band: '#3fd0ff', stubble: true },
-    hunter:  { skin: '#b9805a', shade: '#8a5a3c', hair: '#2a2a32', vest: '#1f6262', vestD: '#4e5862', pants: '#3a4450', halfmask: '#5a646e', thermal: true, rag: '#35807a', pauldron: '#b07a3a', noPack: true },
-    ahangar: { skin: '#c8946c', shade: '#98684a', hair: '#cfcac0', vest: '#4f9a94', vestD: '#a86a38', pants: '#8a5a34', mustache: true, bald: true, wide: 2, mech: true, noPack: true },
-    jasem:   { skin: '#c88a62', shade: '#985f40', hair: '#1c120c', vest: '#8a1f34', vestD: '#6a1426', pants: '#6a1426', bald: true, mustache: true, shirt: '#f2d04a', wide: 1, noPack: true },
-    ismail:  { skin: '#c8906a', shade: '#98644a', hair: '#2a1a10', vest: '#2c3c78', vestD: '#2e8a4a', pants: '#1c1c22', mustache: true, felt: '#6a4a30', noPack: true },
-    giso:    { skin: '#e0a87c', shade: '#ae7a54', hair: '#14100e', vest: '#6a7a34', vestD: '#4a5622', pants: '#3c3426', long: true, band: '#25c4b4', cuff: '#c8783a', noPack: true },
-    asman:   { skin: '#bd845c', shade: '#8c5a3a', hair: '#8a8a86', vest: '#bd845c', vestD: '#e09a24', pants: '#4a3a2a', beard: true, turban: '#e8a820', wings: true, wide: 2, noPack: true },
-    grunt:  { skin: '#dba882', shade: '#a87656', hair: '#111', vest: '#8a7e44', vestD: '#625a2e', pants: '#514a32', mask: '#1b1b1b' },
-    bomber: { skin: '#dba882', shade: '#a87656', hair: '#111', vest: '#c02a20', vestD: '#78140e', pants: '#514a32', mask: '#1b1b1b', tnt: true },
-    heavy:  { skin: '#c99068', shade: '#966444', hair: '#111', vest: '#939050', vestD: '#646232', pants: '#3d3828', mask: '#26262a', helmet: '#5c6040', wide: 2 },
-    sniper: { skin: '#dba882', shade: '#a87656', hair: '#111', vest: '#52664a', vestD: '#374632', pants: '#2f362a', mask: '#32382c', band: '#b0241c' },
-    hostage:{ skin: '#e8ac7c', shade: '#b97a52', hair: '#8a5424', vest: '#e0dac8', vestD: '#aca690', pants: '#566686', beard: true },
+    // ── قهرمان‌ها: یونیفرم و تجهیزات نظامی؛ رنگ نشانه و سرپوش هر کس جداست ──
+    raad:   { skin: '#cf9a70', shade: '#a0714a', hair: '#2a2018', vest: '#4d6135', vestD: '#33431f', rig: '#3a4a22', pants: '#414d2e', boots: '#332a1e', helmet: '#4a5a33', accent: '#d6b23c', stubble: true },
+    kooh:   { skin: '#a5764f', shade: '#7a5533', hair: '#33251a', vest: '#565032', vestD: '#3a3520', rig: '#453f24', pants: '#3b3a28', boots: '#2f2618', helmet: '#4b4a2c', accent: '#c9922e', beard: true, wide: 2, noPack: true },
+    shoale: { skin: '#d09c74', shade: '#a2734c', hair: '#2a211a', vest: '#4e5a34', vestD: '#33401f', rig: '#3c4622', pants: '#404b2c', boots: '#332a1e', helmet: '#45532f', accent: '#df6a1c', tank: '#a8501a' },
+    tir:    { skin: '#d9a077', shade: '#a9764c', hair: '#2b231c', vest: '#57653c', vestD: '#3a4626', rig: '#424c2a', pants: '#46512f', boots: '#332a1e', helmet: '#4d5c36', accent: '#c9a558', mustache: true, wide: 1 },
+    sayeh:  { skin: '#cf9a72', shade: '#a0714a', hair: '#d8d6cc', vest: '#3b4030', vestD: '#262a1e', rig: '#2e3324', pants: '#33372a', boots: '#241f16', accent: '#2f9e92', band: '#2f9e92', scarf: '#26695f', long: true, noPack: true },
+    oghab:  { skin: '#c08c62', shade: '#906440', hair: '#3a2a18', vest: '#5b5c38', vestD: '#3c3d22', rig: '#474826', pants: '#454630', boots: '#2f2a1c', hat: '#7a7340', accent: '#8a8a3a', paint: '#3f5a2a' },
+    nila:   { skin: '#d29c72', shade: '#a2724c', hair: '#2a231c', vest: '#4f5f38', vestD: '#344022', rig: '#3e4a26', pants: '#414d2e', boots: '#2f261a', helmet: '#485734', accent: '#b0522a', long: true },
+    poolad: { skin: '#ae7d56', shade: '#7f5836', hair: '#241d16', vest: '#5c636a', vestD: '#3b4147', rig: '#4a5058', pants: '#3f4348', boots: '#282c30', helmet: '#5a6169', accent: '#c9a02c', beard: true, pauldron: '#7c8894', wide: 2 },
+    meh:    { skin: '#d3a077', shade: '#a3724c', hair: '#1c2224', vest: '#33473f', vestD: '#1f2e29', rig: '#293a34', pants: '#2a3630', boots: '#1d2521', helmet: '#32463e', accent: '#7fa8a0', halfmask: '#7c9a94' },
+    azar:   { skin: '#c08a62', shade: '#90603c', hair: '#b8c8d4', vest: '#3a3a38', vestD: '#24241f', rig: '#2e2e28', pants: '#3a3824', boots: '#2a2818', helmet: '#43423c', accent: '#e0a91c', stubble: true, goggles: true },
+    hunter:  { skin: '#b8815a', shade: '#8a5c39', hair: '#2a2a24', vest: '#3d5a4c', vestD: '#26382f', rig: '#324a3e', pants: '#3a4238', boots: '#282c22', accent: '#8a6a2e', halfmask: '#4e5a54', thermal: true, rag: '#2f5a4c', pauldron: '#8a5c2c', noPack: true },
+    ahangar: { skin: '#c08a62', shade: '#90603c', hair: '#c8c4b8', vest: '#6a5236', vestD: '#463523', rig: '#54402a', pants: '#4a3a26', boots: '#2e2318', accent: '#c9a03a', mustache: true, bald: true, wide: 2, mech: true, noPack: true },
+    jasem:   { skin: '#c48a62', shade: '#935f3c', hair: '#1c120c', vest: '#7a2b2b', vestD: '#521c1c', rig: '#5e2020', pants: '#3b3428', boots: '#2a2318', accent: '#c9a02e', bald: true, mustache: true, noPack: true },
+    ismail:  { skin: '#c0895f', shade: '#8f6039', hair: '#2a1a10', vest: '#3e4a5e', vestD: '#27303e', rig: '#33404f', pants: '#26262a', boots: '#1e1e20', accent: '#4a7a4a', mustache: true, felt: '#5a4230', noPack: true },
+    giso:    { skin: '#d6a077', shade: '#a3734c', hair: '#141010', vest: '#4e5c36', vestD: '#333d24', rig: '#3d4828', pants: '#3b3628', boots: '#2b2519', accent: '#2f9e8e', long: true, cuff: '#a8693a', noPack: true },
+    asman:   { skin: '#bd8459', shade: '#8c5c38', hair: '#8a8a7e', vest: '#5c5636', vestD: '#3d3a22', rig: '#4a4526', pants: '#443a28', boots: '#2e2618', accent: '#c9971e', beard: true, turban: '#b08a2c', wings: true, wide: 2, noPack: true },
+    // ── دشمن‌ها و گروگان ──
+    grunt:  { skin: '#cf9a70', shade: '#9c6c46', hair: '#111', vest: '#6a6a38', vestD: '#494a24', rig: '#57582c', pants: '#4b4a2e', boots: '#2b2618', helmet: '#5a5c30', accent: '#8a8a3a', mask: '#23241d' },
+    bomber: { skin: '#cf9a70', shade: '#9c6c46', hair: '#111', vest: '#8a2a20', vestD: '#5e1a14', rig: '#6e2018', pants: '#4b4a2e', boots: '#2b2618', helmet: '#6a2a1e', accent: '#c9a02e', mask: '#23241d', tnt: true },
+    heavy:  { skin: '#bd8a62', shade: '#8c5f3e', hair: '#111', vest: '#6f7138', vestD: '#4b4c22', rig: '#5c5e2c', pants: '#3d3b28', boots: '#2a2618', helmet: '#54562c', accent: '#9aa04a', mask: '#2a2a22', wide: 2 },
+    sniper: { skin: '#cf9a70', shade: '#9c6c46', hair: '#111', vest: '#4a5a3c', vestD: '#303c26', rig: '#3c4a2e', pants: '#343c2a', boots: '#242a1e', cap: '#3c4a2c', accent: '#9c2a20', mask: '#2c3226', band: '#9c2a20' },
+    hostage:{ skin: '#d7a077', shade: '#a3734a', hair: '#7a4e22', vest: '#cfc9b4', vestD: '#a09a86', rig: '#b4ae9a', pants: '#4e5c78', boots: '#2a2a26', accent: '#8a8474', beard: true, noPack: true },
   };
 
   // حالت پاها: [x پای عقب، بالا آمدن، x پای جلو، بالا آمدن]
@@ -69,60 +71,103 @@ const Sprites = (() => {
       const L = LOOKS[kind], wd = L.wide || 0;
       const [bx, bl, fx, fl] = POSES[pose];
       const y = (pose === 'idle1' || pose === 'run1' || pose === 'run3') ? 1 : pose === 'land' ? 3 : 0;
-      const leg = (x, lift, dark) => {
-        const top = 24 + Math.min(y, 2) - Math.min(lift, 2), col = dark ? tint(L.pants, -0.3) : L.pants;
-        r(x, top, 4, 31 - lift - top, col); r(x, top, 1, 31 - lift - top, tint(col, 0.18)); r(x + 1, top + 2, 3, 1, tint(col, -0.35));
-        r(x, 29 - lift, 5, 4, '#221710'); r(x + 3, 29 - lift, 2, 1, '#5a4430'); r(x, 32 - lift, 6, 1, '#0e0906');
+      const gear = L.vest, gearD = L.vestD, gearL = L.vestL || tint(gear, 0.24);
+      const rig = L.rig || tint(gear, -0.3), boots = L.boots || '#342a1c';
+      const pants = L.pants || tint(gear, -0.15), pantsD = L.pantsD || tint(pants, -0.32);
+      const accent = L.accent || '#c9b45a';
+      // ── پاها: شلوار نظامی، ساق‌پوش، پوتین ──
+      const leg = (x, lift, back) => {
+        const top = 22 + Math.min(y, 2) - Math.min(lift, 2), col = back ? pantsD : pants;
+        r(x, top, 4, 28 - lift - top, col);
+        r(x, top, 1, 28 - lift - top, tint(col, 0.18));
+        r(x + 3, top, 1, 28 - lift - top, tint(col, -0.3));
+        if (!back) r(x, top + 2, 4, 1, tint(col, -0.28));                       // زانوبند
+        r(x - 1, 27 - lift, 6, 3, gearD); r(x - 1, 27 - lift, 6, 1, tint(gearD, 0.28));
+        r(x - 1, 30 - lift, 6, 2, boots); r(x - 1, 30 - lift, 6, 1, tint(boots, 0.3));
+        r(x - 1, 32 - lift, 6, 1, '#100c06');
       };
       leg(bx, bl, true); leg(fx, fl, false);
-      const tx = 13 - wd, tw = 11 + wd * 2, v = L.vest;
-      // کوله یا مخزن پشت
-      const packCol = L.tank || (L.mask || L.noPack ? null : tint(v, -0.18));
-      if (L.wings) for (let i = 0; i < 8; i++) { const c = i % 2 ? '#c8783a' : '#25b4a8'; r(tx - 3 - i, 8 + y + i * 2, 5, 3, c); r(tx - 4 - i, 10 + y + i * 2, 3, 4, tint(c, -0.25)); }
-      if (L.mech) { r(tx - 4, 8 + y, 3, 14, '#5a5048'); r(tx - 5, 7 + y, 5, 2, '#2c2824'); r(tx - 9, 6 + y, 13, 1, '#c9ced6'); }
-      if (packCol) { r(tx - 3, 14 + y, 4, 8, packCol); r(tx - 3, 14 + y, 4, 1, tint(packCol, 0.3)); r(tx - 3, 20 + y, 4, 2, tint(packCol, -0.3)); }
-      r(tx - 1, 14 + y, 3, 8, L.shade); r(tx - 1, 14 + y, 3, 3, tint(v, -0.15));          // بازوی عقب
-      r(tx, 13 + y, tw, 7, v); r(tx + 1, 20 + y, tw - 2, 5, L.vestD);
-      r(tx, 13 + y, tw, 1, tint(v, 0.28)); r(tx + tw - 2, 15 + y, 2, 5, tint(v, -0.18));
-      r(tx + 2, 17 + y, 3, 3, tint(v, -0.2)); r(tx + tw - 4, 17 + y, 3, 3, tint(v, -0.2));
-      r(tx + 1, 23 + y, tw - 2, 2, '#2a1c10'); r(18, 23 + y, 2, 2, '#d9b24a');
-      for (let i = 0; i < 5; i++) r(tx + 1 + i * 2, 14 + y + i, 2, 1, i % 2 ? '#e8b83a' : '#8a6a1e');   // نوار فشنگ
-      if (L.shirt) { r(17, 14 + y, 3, 8, L.shirt); r(16, 14 + y, 1, 3, tint(L.vest, 0.35)); r(20, 14 + y, 1, 3, tint(L.vest, 0.35)); }
-      if (L.pauldron) { r(tx - 2, 12 + y, 6, 5, L.pauldron); r(tx - 2, 12 + y, 6, 1, tint(L.pauldron, 0.4)); r(tx + tw - 2, 13 + y, 3, 2, L.pauldron); }
-      if (L.rag) { r(tx - 3, 16 + y, 4, 6, L.rag); r(tx - 3, 22 + y, 1, 3, L.rag); r(tx - 1, 22 + y, 1, 1, L.rag); }
-      if (L.mech) { r(tx, 18 + y, tw, 1, '#c8783a'); for (let i = 1; i < tw; i += 4) r(tx + i, 15 + y, 1, 1, '#e8d8b0'); }
-      if (L.tnt) { for (let i = 0; i < 4; i++) { r(tx + 1 + i * 3, 15 + y, 2, 7, '#ecd89c'); r(tx + 1 + i * 3, 14 + y, 1, 1, '#ff8a1e'); } r(tx, 18 + y, tw, 2, '#15100c'); }
-      // سرِ کوچک‌تر با فک چهارگوش
-      const face = L.mask || L.skin;
-      r(16, 11 + y, 7, 3, L.mask || L.shade);
-      r(14, 4 + y, 11, 9, face); r(15, 13 + y, 9, 1, L.mask || L.shade); r(14, 4 + y, 3, 9, L.mask ? tint(L.mask, -0.2) : L.shade);
-      if (L.mask) {
-        r(18, 7 + y, 7, 3, L.skin); r(19, 8 + y, 2, 1, '#120a08'); r(23, 8 + y, 2, 1, '#120a08'); r(18, 7 + y, 7, 1, L.shade);
-        r(14, 4 + y, 11, 1, '#4a4a50'); r(19, 11 + y, 5, 1, '#000');
-      } else {
-        r(18, 6 + y, 7, 2, L.shade);                                     // سایهٔ ابرو
-        r(19, 7 + y, 2, 1, '#1a0e0a'); r(23, 7 + y, 2, 1, '#1a0e0a'); r(18, 6 + y, 3, 1, tint(L.hair, -0.2)); r(22, 6 + y, 3, 1, tint(L.hair, -0.2));
-        r(24, 8 + y, 2, 2, L.skin); r(24, 10 + y, 2, 1, L.shade); r(20, 11 + y, 4, 1, '#5a2018'); r(17, 8 + y, 2, 3, L.shade);
-        if (!L.bald) { r(14, 2 + y, 11, 3, L.hair); r(13, 3 + y, 4, 7, L.hair); r(16, 1 + y, 7, 1, L.hair); r(15, 2 + y, 6, 1, tint(L.hair, 0.25)); }
-        else { r(15, 3 + y, 9, 1, L.skin); r(18, 4 + y, 4, 1, tint(L.skin, 0.3)); }
-        if (L.long) { r(11, 4 + y, 4, 10, L.hair); r(10, 9 + y, 3, 7, tint(L.hair, -0.2)); }
-        if (L.stubble) { r(17, 10 + y, 7, 3, tint(L.skin, -0.32)); r(20, 11 + y, 4, 1, '#4a1a14'); }
-        if (L.beard) { r(16, 9 + y, 10, 5, L.hair); r(18, 14 + y, 7, 3, L.hair); r(20, 11 + y, 4, 1, '#7a3a2c'); r(17, 10 + y, 2, 6, tint(L.hair, 0.2)); }
-        if (L.mustache) { r(19, 10 + y, 7, 2, L.hair); r(25, 11 + y, 1, 3, L.hair); }
-        if (L.scar) { r(21, 4 + y, 1, 3, '#ecc0a0'); r(22, 8 + y, 1, 3, '#ecc0a0'); }
-        if (L.paint) { r(17, 9 + y, 5, 1, L.paint); r(18, 11 + y, 2, 2, L.paint); }
+      const tx = 13 - wd, tw = 11 + wd * 2;
+      // ── کوله‌پشتی و قمقمه ──
+      const pack = L.tank || '#48512f';
+      if (!(L.noPack || L.mask)) {
+        r(tx - 4, 12 + y, 5, 9, pack);
+        r(tx - 4, 12 + y, 5, 1, tint(pack, 0.3));
+        r(tx - 4, 19 + y, 5, 2, tint(pack, -0.35));
+        r(tx - 3, 14 + y, 2, 4, tint(pack, -0.22));
+        r(tx - 4, 21 + y, 5, 1, tint(gearD, 0.1));
       }
-      if (L.halfmask) { r(16, 9 + y, 10, 5, L.halfmask); r(16, 9 + y, 10, 1, tint(L.halfmask, 0.3)); r(13, 11 + y, 4, 2, L.halfmask); }
-      if (L.thermal) { r(17, 6 + y, 10, 3, '#23262c'); r(18, 6 + y, 3, 3, '#ff8a1e'); r(23, 6 + y, 3, 3, '#ff8a1e'); r(19, 6 + y, 1, 1, '#ffe0a0'); r(24, 6 + y, 1, 1, '#ffe0a0'); }
-      if (L.felt) { r(14, 2 + y, 11, 4, L.felt); r(16, 0 + y, 7, 2, L.felt); r(15, 2 + y, 7, 1, tint(L.felt, 0.25)); }
-      if (L.turban) { r(13, 2 + y, 13, 4, L.turban); r(15, 0 + y, 9, 2, L.turban); r(14, 3 + y, 11, 1, tint(L.turban, -0.25)); r(11, 5 + y, 3, 6, L.turban); }
-      if (L.cuff) r(tx - 1, 18 + y, 3, 2, L.cuff);
-      if (L.goggles) { r(14, 3 + y, 12, 2, '#222226'); r(18, 2 + y, 3, 3, '#7fe0ff'); r(23, 2 + y, 3, 3, '#7fe0ff'); }
-      if (L.band) { r(13, 4 + y, 12, 2, L.band); r(13, 4 + y, 12, 1, tint(L.band, 0.3)); r(9, 5 + y, 4, 2, L.band); r(7, 7 + y, 4, 2, tint(L.band, -0.25)); }
-      if (L.cap) { r(14, 2 + y, 11, 4, L.cap); r(15, 1 + y, 8, 1, L.cap); r(23, 5 + y, 5, 2, tint(L.cap, -0.35)); r(19, 3 + y, 2, 2, '#f2c230'); }
-      if (L.helmet) { r(13, 2 + y, 13, 5, L.helmet); r(15, 1 + y, 9, 1, L.helmet); r(14, 3 + y, 7, 1, tint(L.helmet, 0.3)); r(13, 6 + y, 13, 1, tint(L.helmet, -0.4)); }
-      if (L.hat) { r(11, 5 + y, 17, 2, L.hat); r(15, 1 + y, 9, 4, L.hat); r(15, 4 + y, 9, 1, '#463e22'); r(16, 1 + y, 5, 1, tint(L.hat, 0.25)); }
-      if (L.scarf) { r(15, 11 + y, 11, 3, L.scarf); r(10, 13 + y, 7, 2, L.scarf); r(7, 15 + y, 5, 2, tint(L.scarf, -0.25)); r(18, 10 + y, 8, 1, L.scarf); }
+      if (L.mech) { r(tx - 5, 10 + y, 3, 10, '#4a4640'); r(tx - 6, 9 + y, 4, 2, '#2a2722'); r(tx - 5, 8 + y, 8, 1, '#9aa0a8'); }
+      // ── تنه: زره، جلیقهٔ فشنگ، کمربند ──
+      r(tx, 11 + y, tw, 10, gear);
+      r(tx, 11 + y, tw, 1, gearL);
+      r(tx, 11 + y, 2, 10, tint(gearD, -0.1));
+      r(tx + tw - 1, 12 + y, 1, 9, gearD);
+      r(tx + 1, 13 + y, tw - 2, 1, tint(rig, -0.1));
+      r(tx + 2, 15 + y, 3, 4, rig); r(tx + 2, 15 + y, 3, 1, tint(rig, 0.3));
+      r(tx + tw - 5, 15 + y, 3, 4, rig); r(tx + tw - 5, 15 + y, 3, 1, tint(rig, 0.3));
+      r(tx + 1, 19 + y, tw - 2, 1, tint(rig, -0.1));
+      r(tx, 21 + y, tw, 2, '#251d12'); r(tx + 4, 21 + y, 3, 2, '#8a7a46');
+      r(tx + tw - 4, 11 + y, 2, 3, accent);                                     // نشان شانه
+      if (L.shirt) { r(tx + 3, 12 + y, 5, 6, L.shirt); r(tx + 3, 12 + y, 5, 1, tint(L.shirt, 0.2)); }
+      if (L.tnt) { for (let i = 0; i < 4; i++) { r(tx + 1 + i * 3, 14 + y, 2, 6, '#b8a06a'); r(tx + 1 + i * 3, 13 + y, 1, 1, '#e0821c'); } r(tx, 17 + y, tw, 1, '#15100c'); }
+      if (L.pauldron) { r(tx - 1, 10 + y, 5, 4, L.pauldron); r(tx - 1, 10 + y, 5, 1, tint(L.pauldron, 0.35)); }
+      if (L.rag) { r(tx - 3, 14 + y, 4, 5, L.rag); r(tx - 3, 19 + y, 1, 3, L.rag); }
+      if (L.cuff) r(tx - 1, 17 + y, 3, 2, L.cuff);
+      // ── سر: گردن، صورت، چشم ──
+      r(17, 11 + y, 3, 2, L.shade);
+      r(14, 6 + y, 11, 6, L.skin);
+      r(14, 6 + y, 2, 6, L.shade);
+      r(14, 12 + y, 11, 1, tint(L.skin, -0.32));
+      r(18, 8 + y, 2, 1, '#171008'); r(22, 8 + y, 2, 1, '#171008');
+      r(19, 10 + y, 3, 1, tint(L.skin, -0.34));
+      if (L.mask) {                                                             // ماسک گازی
+        r(13, 6 + y, 13, 7, L.mask);
+        r(13, 6 + y, 13, 1, tint(L.mask, 0.22));
+        r(16, 7 + y, 7, 3, tint(L.mask, -0.28));
+        r(17, 8 + y, 5, 1, tint(L.skin, 0.25));
+        r(18, 10 + y, 3, 3, tint(L.mask, -0.4));
+      } else {
+        if (L.halfmask) { r(14, 9 + y, 11, 4, L.halfmask); r(14, 9 + y, 11, 1, tint(L.halfmask, 0.28)); }
+        if (L.stubble) r(15, 10 + y, 9, 3, tint(L.skin, -0.28));
+        if (L.beard) { r(14, 9 + y, 11, 5, L.hair); r(16, 13 + y, 8, 2, L.hair); r(17, 10 + y, 4, 1, tint(L.hair, 0.24)); }
+        if (L.mustache) { r(17, 10 + y, 7, 1, L.hair); r(23, 11 + y, 1, 2, L.hair); }
+        if (L.scar) { r(20, 6 + y, 1, 2, tint(L.skin, 0.35)); r(21, 10 + y, 1, 2, tint(L.skin, 0.35)); }
+        if (L.paint) { r(16, 8 + y, 4, 1, L.paint); r(17, 10 + y, 2, 1, L.paint); }
+        if (L.thermal) { r(16, 7 + y, 7, 2, '#24261e'); r(17, 7 + y, 2, 2, '#b4561a'); r(21, 7 + y, 2, 2, '#b4561a'); }
+      }
+      // ── کلاه‌خود یا سرپوش ──
+      if (L.helmet) {
+        const helm = L.helmet, helmD = L.helmetD || tint(helm, -0.38);
+        r(13, 2 + y, 13, 4, helm);
+        r(14, 1 + y, 11, 1, helm);
+        r(15, 0 + y, 9, 1, tint(helm, 0.16));
+        r(13, 2 + y, 2, 4, helmD);
+        r(12, 6 + y, 15, 2, helmD);
+        r(12, 6 + y, 15, 1, tint(helm, -0.12));
+        r(15, 4 + y, 7, 1, accent);
+        r(18, 9 + y, 1, 3, tint(helmD, -0.05));
+      } else if (L.cap) {
+        r(13, 3 + y, 12, 4, L.cap); r(14, 2 + y, 10, 1, L.cap);
+        r(13, 3 + y, 12, 1, tint(L.cap, 0.25)); r(18, 7 + y, 8, 2, tint(L.cap, -0.34));
+      } else if (L.hat) {
+        r(11, 6 + y, 16, 2, tint(L.hat, -0.2));
+        r(13, 2 + y, 11, 4, L.hat); r(13, 2 + y, 11, 1, tint(L.hat, 0.28)); r(13, 5 + y, 11, 1, tint(L.hat, -0.3));
+      } else if (L.felt) {
+        r(14, 2 + y, 11, 4, L.felt); r(16, 0 + y, 7, 2, L.felt);
+        r(11, 5 + y, 17, 2, tint(L.felt, -0.25)); r(15, 2 + y, 7, 1, tint(L.felt, 0.25));
+      } else if (L.turban) {
+        r(12, 2 + y, 14, 5, L.turban); r(14, 0 + y, 10, 2, L.turban);
+        r(12, 4 + y, 14, 1, tint(L.turban, -0.3)); r(9, 5 + y, 4, 6, tint(L.turban, -0.12));
+      } else {
+        if (!L.bald) { r(14, 4 + y, 11, 3, L.hair); r(13, 5 + y, 2, 4, L.hair); r(16, 3 + y, 7, 1, L.hair); r(16, 4 + y, 5, 1, tint(L.hair, 0.28)); }
+        else { r(15, 4 + y, 9, 1, tint(L.skin, 0.28)); r(17, 3 + y, 4, 1, tint(L.skin, 0.16)); }
+        if (L.long) { r(12, 6 + y, 3, 8, L.hair); r(11, 10 + y, 2, 6, tint(L.hair, -0.2)); }
+        if (L.goggles) { r(13, 6 + y, 13, 2, '#20221a'); r(15, 6 + y, 3, 2, '#8a6a24'); r(21, 6 + y, 3, 2, '#8a6a24'); }
+      }
+      if (L.band && !L.helmet) { r(13, 5 + y, 13, 2, L.band); r(13, 5 + y, 13, 1, tint(L.band, 0.25)); r(9, 6 + y, 4, 2, L.band); r(7, 8 + y, 4, 2, tint(L.band, -0.25)); }
+      if (L.scarf) { r(14, 11 + y, 11, 2, L.scarf); r(10, 13 + y, 6, 2, L.scarf); r(8, 15 + y, 4, 2, tint(L.scarf, -0.25)); }
+      if (L.wings) { for (let i = 0; i < 7; i++) { const c = i % 2 ? '#8a7a52' : '#6a5a34'; r(tx - 4 - i, 10 + y + i * 2, 4, 3, c); r(tx - 5 - i, 12 + y + i * 2, 3, 3, tint(c, -0.28)); } }
     }, true);
   }
 
@@ -130,8 +175,8 @@ const Sprites = (() => {
   function arm(kind) {
     return get('arm:' + kind, 48, 22, r => {
       const L = LOOKS[kind];
-      const hand = (x, y) => { r(x, y, 5, 5, L.skin); r(x, y, 5, 1, tint(L.skin, 0.25)); r(x, y + 4, 5, 1, L.shade); r(x + 2, y + 1, 1, 3, L.shade); };
-      const armBase = () => { r(6, 6, 5, 5, L.vest); r(6, 6, 5, 1, tint(L.vest, 0.3)); r(7, 10, 4, 5, L.skin); r(9, 13, 8, 3, L.skin); r(7, 15, 10, 1, L.shade); };
+      const hand = (x, y) => { r(x, y, 5, 5, '#3c3b32'); r(x, y, 5, 1, '#605e4e'); r(x, y + 4, 5, 1, '#23221b'); r(x + 1, y + 1, 3, 3, '#2e2d26'); };
+      const armBase = () => { r(6, 5, 6, 6, L.vest); r(6, 5, 6, 1, tint(L.vest, 0.3)); r(9, 10, 8, 4, L.vestD); r(7, 13, 4, 3, L.skin); r(9, 15, 8, 1, tint(L.skin, -0.3)); };
       const metal = (x, y, w, h, c) => { r(x, y, w, h, c); r(x, y, w, 1, tint(c, 0.4)); r(x, y + h - 1, w, 1, tint(c, -0.4)); };
       switch (kind) {
         case 'raad': armBase(); metal(6, 9, 7, 4, '#6a4424'); metal(12, 7, 17, 7, '#454852'); metal(29, 8, 9, 3, '#2c2e36'); r(36, 7, 2, 5, '#17181c');
