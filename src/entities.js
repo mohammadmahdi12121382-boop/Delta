@@ -42,6 +42,8 @@ class Bullet {
     this.life -= dt;
     if (this.life <= 0) { this.dead = true; if (this.kind === 'rocket') game.explode(this.x, this.y, 34, this.friendly); return; }
     if (this.kind === 'flame') { this.vy -= 60 * dt; this.vx *= 1 - 2.2 * dt; }
+    if (this.kind === 'plasma') this.vy += 380 * dt;
+    if (this.kind === 'knife') this.vy += 110 * dt;
     const steps = Math.ceil(Math.max(Math.abs(this.vx), Math.abs(this.vy)) * dt / 5) || 1;
     for (let s = 0; s < steps && !this.dead; s++) {
       this.x += this.vx * dt / steps; this.y += this.vy * dt / steps;
@@ -64,6 +66,7 @@ class Bullet {
       }
     } else {
       const p = game.player;
+      if (!p.dead && p.shieldT > 0 && Math.hypot(this.x - p.cx, this.y - p.cy) < 20) { this.friendly = true; this.vx = -this.vx; this.vy = -this.vy; Sound.play('hit'); return; }
       if (!p.dead && overlap(box, p)) { this.dead = true; p.hurt(game); return; }
     }
     for (const o of game.props) {
@@ -75,6 +78,14 @@ class Bullet {
     }
     const tx = Math.floor(this.x / D.TILE), ty = Math.floor(this.y / D.TILE);
     if (w.get(tx, ty) !== T.EMPTY) {
+      if (this.kind === 'plasma' && this.bounces > 0) {          // کمانه
+        this.bounces--;
+        const side = w.get(Math.floor((this.x - sign(this.vx) * 6) / D.TILE), ty) === T.EMPTY && !w.solidAt(this.x - this.vx / 60, this.y);
+        w.damage(tx, ty, this.dig, game);
+        if (side) { this.x -= sign(this.vx) * 5; this.vx = -this.vx; }
+        else { this.y -= sign(this.vy) * 5; this.vy = -Math.max(150, Math.abs(this.vy)) * sign(this.vy || 1); }
+        game.smoke(this.x, this.y, 2); return;
+      }
       if (this.kind === 'rocket') return this.blow(game);
       if (this.pierce > 0 && w.get(tx, ty) !== T.STEEL) { this.pierce--; w.damage(tx, ty, this.dig, game); return; }
       this.dead = true;
@@ -92,7 +103,11 @@ class Bullet {
     } else {
       g.save(); g.translate(this.x, this.y); g.rotate(Math.atan2(this.vy, this.vx));
       const r = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
-      if (this.kind === 'rocket') {
+      if (this.kind === 'plasma') {
+        r(-9, -3, 6, 6, 'rgba(79,255,224,.4)'); r(-5, -4, 9, 8, '#2fd8c0'); r(-3, -2, 6, 5, '#d8fff6');
+      } else if (this.kind === 'knife') {
+        r(-8, -1, 5, 3, '#4a2c18'); r(-3, -2, 2, 5, '#d9b24a'); r(-1, -1, 8, 3, '#e8f2f8'); r(7, 0, 2, 1, '#fff');
+      } else if (this.kind === 'rocket') {
         const f = Math.random() * 4;
         r(-16 - f, -2, 9 + f, 4, '#ff7a1e'); r(-11, -1, 4, 2, '#fff3a0');
         r(-7, -3, 13, 6, '#52703a'); r(-7, -3, 13, 2, '#85a85a'); r(6, -2, 3, 4, '#c0342a'); r(9, -1, 2, 2, '#ff8a6a'); r(-8, -5, 3, 10, '#2e4020'); r(-1, -3, 2, 6, '#1c1e1c');

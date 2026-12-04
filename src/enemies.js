@@ -13,7 +13,7 @@ class Enemy extends Body {
     super(x - (heavy ? 7.5 : 5.5), floor - (heavy ? 25 : 20), heavy ? 15 : 11, heavy ? 25 : 20);
     Object.assign(this, ENEMY_TYPES[kind]);
     this.kind = kind; this.dir = -1; this.state = 'idle'; this.timer = rand(0.5, 2); this.cool = 0;
-    this.burst = 0; this.anim = 0; this.flash = 0; this.fuse = -1; this.maxFall = 0;
+    this.burst = 0; this.aim = 0; this.aimMax = 0.8; this.anim = 0; this.flash = 0; this.fuse = -1; this.maxFall = 0;
   }
   hurt(dmg, dir, game) {
     if (this.dead) return;
@@ -57,7 +57,7 @@ class Enemy extends Body {
   alert() { if (this.state === 'idle') { this.state = 'alert'; this.timer = this.windup; Sound.play('alert'); } }
   sees(game) {
     const p = game.player;
-    if (p.dead) return false;
+    if (p.dead || p.cloakT > 0) return false;
     const dx = p.cx - this.cx, dy = p.cy - this.cy;
     if (Math.abs(dx) > this.range || Math.abs(dy) > 40) return false;
     if (this.state === 'idle' && sign(dx) !== this.dir && Math.abs(dx) > 40) return false;
@@ -79,19 +79,26 @@ class Enemy extends Body {
       }
     } else if (this.state === 'alert') {
       if (!p.dead) this.dir = sign(dx) || 1;
-      if (this.timer <= 0) { this.state = 'attack'; this.timer = 2.5; }
+      if (this.timer <= 0) { this.state = 'attack'; this.timer = 2.5; this.aim = this.aimMax = 0.8; }
     } else {
       if (seen) { this.timer = 2.5; this.dir = sign(dx) || 1; }
-      if (this.timer <= 0 || p.dead) { this.state = 'idle'; this.timer = 1; }
+      if (this.timer <= 0 || p.dead) { this.state = 'idle'; this.timer = 1; this.aim = 0; this.burst = 0; this.lastShot = false; }
       else if (this.kind === 'bomber') {
         this.dir = sign(dx) || this.dir;
         this.walk(100, w, false);
         if (this.hitWall && this.onGround) this.vy = -300;
         if (Math.hypot(dx, p.cy - this.cy) < 22 && this.fuse < 0) this.fuse = 0.35;
       } else {
-        if (Math.abs(dx) > 110 && this.speed) this.walk(this.speed, w, true);
-        if (seen && this.cool <= 0 && this.burst === 0) { this.burst = this.kind === 'heavy' ? 10 : this.kind === 'sniper' ? 1 : 3; this.cool = 0; }
-        if (this.burst > 0 && this.cool <= 0) {
+        if (p.cloakT > 0) { this.burst = 0; this.aim = 0; }
+        const aiming = this.aim > 0;
+        if (aiming) this.aim -= dt;
+        else if (Math.abs(dx) > 110 && this.speed && this.burst === 0) this.walk(this.speed, w, true);
+        if (seen && !aiming && this.cool <= 0 && this.burst === 0) {
+          this.burst = this.kind === 'heavy' ? 10 : this.kind === 'sniper' ? 1 : 3; this.cool = 0;
+          if (this.lastShot) { this.aim = this.aimMax = 0.5; }          // رگبارهای بعدی هم هدف‌گیری دارند
+          this.lastShot = true;
+        }
+        if (this.burst > 0 && this.cool <= 0 && !(this.aim > 0)) {
           this.burst--;
           this.cool = this.burst ? (this.kind === 'heavy' ? 0.09 : 0.14) : this.rate;
           const sp = this.kind === 'sniper' ? 430 : 240;
@@ -130,7 +137,12 @@ class Enemy extends Body {
     if (this.flash > 0) g.filter = 'brightness(3)';
     else if (this.burning > 0) g.filter = 'brightness(.55) sepia(1) saturate(4)';
     g.drawImage(Sprites.man(this.kind, pose), -18, -33);
-    if (this.kind !== 'bomber' && !(this.burning > 0)) g.drawImage(Sprites.arm(this.kind), -10 - (this.kick || 0), -22, 39, 18);
+    if (this.kind !== 'bomber' && !(this.burning > 0)) {
+      // از رو به بالا تا افقی، نرم
+      const k = this.aim > 0 ? Math.min(1, this.aim / this.aimMax) : 0;
+      g.translate(-3 - (this.kick || 0), -15); g.rotate(-1.45 * k * k * (3 - 2 * k));
+      g.drawImage(Sprites.arm(this.kind), -7, -7, 39, 18);
+    }
     g.restore();
     if ((this.state === 'alert' && !(this.burning > 0)) || this.fuse >= 0) {
       const x = Math.round(this.cx), y = Math.round(this.y) - 28;

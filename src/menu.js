@@ -63,18 +63,20 @@ const Menu = {
       g.fillStyle = '#19b3a6'; g.beginPath(); g.moveTo(mid, 8); g.lineTo(mid + 18, 38); g.lineTo(mid - 18, 38); g.fill();
       g.fillStyle = '#0b1218'; g.beginPath(); g.moveTo(mid, 20); g.lineTo(mid + 8, 33); g.lineTo(mid - 8, 33); g.fill();
       text(g, 'DELTA STRIKE', mid, 55, 26, '#ffe14a');
-      Object.keys(HEROES).forEach((h, i) => Render.hero(g, h, mid - 125 + i * 50, 100, 1));
+      const ids = Object.keys(HEROES), gap = Math.min(46, (W - 40) / ids.length);
+      ids.forEach((h, i) => Render.hero(g, h, mid + (i - (ids.length - 1) / 2) * gap - 5, 100, 1));
       text(g, `نسخه ${D.VERSION}`, W - 8, H - 10, 8, '#9fb2c2', 'right');
     } else if (game.state === 'pause') text(g, 'توقف', mid, 55, 22, '#ffe14a');
     else if (game.state === 'heroes') {
-      const cw = Math.min(150, (W - 16) / 3);
+      const cw = Math.min(112, (W - 8) / 5);
       Object.entries(HEROES).forEach(([id, h], i) => {
-        const x = mid - cw * 1.5 + (i % 3) * cw, y = 4 + Math.floor(i / 3) * 88;
-        g.fillStyle = 'rgba(25,60,80,.7)'; g.fillRect(x + 2, y, cw - 4, 84);
-        Render.hero(g, id, x + cw / 2 - 6, y + 34, 1);
-        text(g, `${h.name} — ${h.gun}`, x + cw / 2, y + 45, 10, '#ffe14a');
-        text(g, h.trait, x + cw / 2, y + 60, 8, '#fff');
-        text(g, 'ویژه: ' + h.sp, x + cw / 2, y + 74, 8, '#8fe0ff');
+        const x = mid - cw * 2.5 + (i % 5) * cw, y = 2 + Math.floor(i / 5) * 91;
+        g.fillStyle = 'rgba(25,60,80,.7)'; g.fillRect(x + 1, y, cw - 2, 88);
+        Render.hero(g, id, x + cw / 2 - 5, y + 33, 1);
+        text(g, h.name, x + cw / 2, y + 42, 10, '#ffe14a');
+        text(g, h.gun, x + cw / 2, y + 54, 8, '#fff');
+        text(g, h.trait, x + cw / 2, y + 66, 8, '#bcd');
+        text(g, h.sp, x + cw / 2, y + 79, 8, '#8fe0ff');
       });
       text(g, 'دیوار: به سمتش + پرش  •  کندن زیر پا: پایین + چاقو', mid, 192, 9, '#fff');
       text(g, 'قفس را بشکن، بعد گروگان را لمس کن', mid, 204, 9, '#fff');

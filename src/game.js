@@ -8,7 +8,7 @@ class Game {
     this.level = level; this.world = level.world;
     Object.assign(this, {
       enemies: [], props: [], bullets: [], grenades: [], particles: [], bombs: [], pending: [], strikes: [],
-      corpses: [], freeze: 0, fires: [], score: 0, kills: 0, lives: 3, rescued: 0, totalCages: 0, shakeAmt: 0, msg: '', msgT: 0, respawnT: 0,
+      corpses: [], bolts: [], slowT: 0, freeze: 0, fires: [], score: 0, kills: 0, lives: 3, rescued: 0, totalCages: 0, shakeAmt: 0, msg: '', msgT: 0, respawnT: 0,
       boss: null, chopper: null, endT: 0, elapsed: 0,
     });
     for (const t of level.things) {
@@ -52,6 +52,7 @@ class Game {
     }
     const hero = pick(Object.keys(HEROES));
     this.player = new Player(x, y, hero);
+    this.slowT = 0;
     this.bullets = this.bullets.filter(b => b.friendly);
     this.bombs = [];
     for (const e of this.enemies) if (e instanceof Enemy && Math.abs(e.cx - x) < 130) { e.dead = true; }
@@ -167,6 +168,38 @@ class Game {
     this.corpses = this.corpses.filter(c => !c.dead);
   }
 
+  // صاعقه: نزدیک‌ترین دشمنِ روبه‌رو را می‌زند و به بعدی‌ها می‌پرد
+  lightning(x, y, dir) {
+    const hit = new Set(), points = [[x, y]];
+    let from = { x, y };
+    for (let n = 0; n < 4; n++) {
+      let best = null, bd = n ? 90 : 170;
+      for (const e of this.enemies) {
+        if (e.dead || hit.has(e) || (!n && (e.cx - from.x) * dir < -8)) continue;
+        const d = Math.hypot(e.cx - from.x, e.cy - from.y);
+        if (d < bd) { best = e; bd = d; }
+      }
+      if (!best) break;
+      hit.add(best); from = { x: best.cx, y: best.cy }; points.push([from.x, from.y]); best.hurt(n ? 2 : 4, dir, this);
+    }
+    if (points.length === 1) {                      // کسی نبود: به دیوار می‌خورد
+      let ex = x;
+      for (let i = 0; i < 20 && !this.world.solidAt(ex, y); i++) ex += dir * 6;
+      this.world.damage(Math.floor(ex / D.TILE), Math.floor(y / D.TILE), 1, this);
+      for (const o of this.props) if (!o.dead && o.shootable && Math.abs(o.cy - y) < 18 && (o.cx - x) * dir > -4 && Math.abs(o.cx - x) <= Math.abs(ex - x) + 8) o.hit(1, this);
+      points.push([ex, y]);
+    }
+    this.bolts.push({ points, life: 0.12 });
+  }
+  shockwave(x, y) {
+    this.shake(8); Sound.play('boom'); this.freeze = 0.06;
+    this.particles.push({ ring: true, x, y, r: 110, life: 0.3, max: 0.3 });
+    for (const e of this.enemies) if (!e.dead && Math.hypot(e.cx - x, e.cy - y) < 95) {
+      e.hurt(e === this.boss ? 12 : 8, sign(e.cx - x) || 1, this); this.bolts.push({ points: [[x, y], [e.cx, e.cy]], life: 0.2 });
+    }
+    for (const o of this.props) if (!o.dead && o.shootable && Math.hypot(o.cx - x, o.cy - y) < 80) o.hit(5, this);
+  }
+
   airstrike(x) {
     this.say('حملهٔ هوایی!', 1.2); Sound.play('alert');
     for (let i = 0; i < 5; i++) this.strikes.push({ t: 0.35 + i * 0.12, x: x + (i - 2) * 30 });
@@ -203,14 +236,19 @@ class Game {
     if (p.dead) { this.respawnT -= dt; if (this.respawnT <= 0) this.respawn(); }
 
     const camR = this.camX + D.viewW;
+    // در حالت «کند کردن زمان» فقط دشمن‌ها و تیرهایشان کند می‌شوند
+    this.slowT -= dt;
+    const edt = this.slowT > 0 ? dt * 0.3 : dt;
+    for (const b of this.bolts) b.life -= dt;
+    this.bolts = this.bolts.filter(b => b.life > 0);
     // فقط موجودات نزدیک دوربین فعال‌اند
-    for (const e of this.enemies) if (!e.dead && (e === this.boss || (e.x < camR + 60 && e.x > this.camX - 120))) e.update(dt, this);
+    for (const e of this.enemies) if (!e.dead && (e === this.boss || (e.x < camR + 60 && e.x > this.camX - 120))) e.update(edt, this);
     if (this.boss && !this.boss.active && !this.boss.dead && p.cx > this.level.bossGate) { this.boss.active = true; this.say('هشدار: هلیکوپتر زرهی!', 3); }
     for (const o of this.props) if (!o.dead && o.x < camR + 150 && o.x > this.camX - 200) o.update(dt, this);
-    for (const b of this.bullets) b.update(dt, this);
+    for (const b of this.bullets) b.update(b.friendly ? dt : edt, this);
     for (const g of this.grenades) g.update(dt, this);
     for (const b of this.bombs) {
-      b.vy += 420 * dt; b.x += b.vx * dt; b.y += b.vy * dt;
+      b.vy += 420 * edt; b.x += b.vx * edt; b.y += b.vy * edt;
       if (this.world.solidAt(b.x, b.y) || (!p.dead && overlap({ x: b.x - 3, y: b.y - 3, w: 6, h: 6 }, p)) || b.y > this.world.h * D.TILE) { b.dead = true; this.explode(b.x, b.y, 28, false); }
     }
     for (const s of this.strikes) {
@@ -293,6 +331,15 @@ class Game {
     this.player.draw(g);
     for (const b of this.bullets) b.draw(g);
     for (const n of this.grenades) n.draw(g);
+    for (const b of this.bolts) for (const [col, wd] of [['#3fb8ff', 4], ['#f0fcff', 1.5]]) {
+      g.strokeStyle = col; g.lineWidth = wd; g.beginPath(); g.moveTo(...b.points[0]);
+      for (let i = 1; i < b.points.length; i++) {
+        const [ax, ay] = b.points[i - 1], [bx, by] = b.points[i];
+        for (let k = 1; k < 5; k++) g.lineTo(ax + (bx - ax) * k / 5 + rand(-5, 5), ay + (by - ay) * k / 5 + rand(-5, 5));
+        g.lineTo(bx, by);
+      }
+      g.stroke();
+    }
     for (const b of this.bombs) { g.fillStyle = '#1b1b1f'; g.fillRect(b.x - 3, b.y - 4, 6, 8); g.fillStyle = '#e0392b'; g.fillRect(b.x - 3, b.y - 6, 6, 2); }
     for (const q of this.particles) {
       if (q.muzzle) {
@@ -313,6 +360,7 @@ class Game {
       g.fillRect(Math.round(q.x - s / 2), Math.round(q.y - s / 2), Math.ceil(s), Math.ceil(s));
     }
     g.restore();
+    if (this.slowT > 0) { g.fillStyle = 'rgba(90,60,200,.18)'; g.fillRect(0, 0, D.viewW, D.VIEW_H); }
     // باران از دهکدهٔ دشمن به بعد، کم‌کم شدید می‌شود
     Render.rain(g, clamp((cx + D.viewW / 2 - 126 * D.TILE) / (14 * D.TILE), 0, 1), this.time, cx);
     if (!['title', 'heroes', 'update'].includes(this.state)) Render.hud(g, this);

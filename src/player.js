@@ -2,12 +2,16 @@
 /* قهرمان‌ها: هر کدام سلاح، لگد، مهارت ویژه و ویژگی خودش را دارد.
    recoil = سرعت پرتاب به عقب با هر شلیک، kick = عقب‌رفتن تصویر سلاح */
 const HEROES = {
-  raad:   { name: 'رعد',  gun: 'مسلسل',       trait: 'دونده‌ترین',            sp: 'نارنجک',       rate: 0.1,   special: 'grenade',   ammo: 3, speed: 118, recoil: 26,  kick: 3, shake: 1.2 },
-  kooh:   { name: 'کوه',  gun: 'ساچمه‌ای',     trait: 'مشتش سنگ را می‌شکند',   sp: 'دینامیت',      rate: 0.55,  special: 'dynamite',  ammo: 3, speed: 92,  recoil: 170, kick: 7, shake: 4 },
-  shoale: { name: 'شعله', gun: 'شعله‌افکن',    trait: 'با نگه‌داشتن پرش معلق می‌ماند', sp: 'بمب آتش‌زا', rate: 0.04, special: 'firebomb', ammo: 3, speed: 108, recoil: 5, kick: 1, shake: 0.4 },
-  tir:    { name: 'تیر',  gun: 'بازوکا',       trait: 'لگد شدید',              sp: 'حملهٔ هوایی',  rate: 0.8,   special: 'airstrike', ammo: 2, speed: 96,  recoil: 230, kick: 9, shake: 4 },
-  sayeh:  { name: 'سایه', gun: 'شمشیر',        trait: 'پرش دوتایی و برگرداندن گلوله', sp: 'یورش', rate: 0.24,  special: 'dash',      ammo: 4, speed: 125, recoil: 0,   kick: 0, shake: 0.5 },
-  oghab:  { name: 'عقاب', gun: 'تک‌تیر',       trait: 'تیرش از چند نفر رد می‌شود', sp: 'نارنجک',   rate: 0.75,  special: 'grenade',   ammo: 3, speed: 102, recoil: 140, kick: 8, shake: 3 },
+  raad:   { name: 'رعد',   gun: 'مسلسل',       trait: 'تیرانداز سریع',     sp: 'نارنجک',      rate: 0.1,  special: 'grenade',   ammo: 3, speed: 156, recoil: 26,  kick: 3, shake: 1.2 },
+  kooh:   { name: 'کوه',   gun: 'ساچمه‌ای',     trait: 'مشت سنگ‌شکن',       sp: 'دینامیت',     rate: 0.55, special: 'dynamite',  ammo: 3, speed: 128, recoil: 170, kick: 7, shake: 4 },
+  shoale: { name: 'شعله',  gun: 'شعله‌افکن',    trait: 'پرواز با جت‌پک',     sp: 'بمب آتش‌زا',  rate: 0.04, special: 'firebomb',  ammo: 3, speed: 144, recoil: 5,   kick: 1, shake: 0.4 },
+  tir:    { name: 'تیر',   gun: 'بازوکا',       trait: 'لگد شدید',          sp: 'حملهٔ هوایی', rate: 0.8,  special: 'airstrike', ammo: 2, speed: 132, recoil: 230, kick: 9, shake: 4 },
+  sayeh:  { name: 'سایه',  gun: 'شمشیر',        trait: 'پرش دوتایی',        sp: 'یورش',        rate: 0.24, special: 'dash',      ammo: 4, speed: 168, recoil: 0,   kick: 0, shake: 0.5 },
+  oghab:  { name: 'عقاب',  gun: 'تک‌تیر',       trait: 'تیر نفوذی',         sp: 'نارنجک',      rate: 0.75, special: 'grenade',   ammo: 3, speed: 138, recoil: 140, kick: 8, shake: 3 },
+  nila:   { name: 'نیلا',  gun: 'دو تپانچه',    trait: 'شلیک پشت‌سرهم',     sp: 'کند کردن زمان', rate: 0.08, special: 'slow',    ammo: 2, speed: 162, recoil: 8,   kick: 3, shake: 0.8 },
+  poolad: { name: 'پولاد', gun: 'گوی انرژی',    trait: 'گوی کمانه‌کننده',    sp: 'سپر انرژی',   rate: 0.4,  special: 'shield',    ammo: 2, speed: 130, recoil: 70,  kick: 5, shake: 2 },
+  meh:    { name: 'مه',    gun: 'خنجر پرتابی',  trait: 'بی‌صدا',             sp: 'نامرئی شدن',  rate: 0.2,  special: 'cloak',     ammo: 2, speed: 164, recoil: 0,   kick: 2, shake: 0 },
+  azar:   { name: 'آذرخش', gun: 'تفنگ صاعقه',   trait: 'برق زنجیره‌ای',      sp: 'موج ضربه',    rate: 0.35, special: 'shock',     ammo: 3, speed: 148, recoil: 30,  kick: 4, shake: 2 },
 };
 
 const poseOf = (b, anim, climbing, wall, landT) => {
@@ -23,11 +27,11 @@ class Player extends Body {
   constructor(x, floor, hero) {
     super(x - 5.5, floor - 20, 11, 20);
     Object.assign(this, { dir: 1, cool: 0, knifeT: 0, slashT: 0, anim: 0, coyote: 0, buffer: 0, climbing: false, wall: 0, invul: 1.6,
-      kick: 0, push: 0, landT: 0, spin: 0, jumps: 0, dashT: 0, flip: 0 });
+      kick: 0, push: 0, landT: 0, spin: 0, jumps: 0, dashT: 0, flip: 0, fuel: 1.6, shieldT: 0, cloakT: 0, side: 0 });
     this.setHero(hero);
   }
-  setHero(h) { this.hero = h; this.ammo = HEROES[h].ammo; }
-  hurt(game) { if (!this.dead && this.invul <= 0 && this.dashT <= 0) this.die(game); }
+  setHero(h) { this.hero = h; this.ammo = HEROES[h].ammo; this.shieldT = 0; this.cloakT = 0; this.fuel = 1.6; }
+  hurt(game) { if (!this.dead && this.invul <= 0 && this.dashT <= 0 && this.shieldT <= 0) this.die(game); }
   die(game) {
     if (this.dead) return;
     this.dead = true; game.gib(this, this.hero, -this.dir); game.gore(this.cx, this.cy, 0); Sound.play('die'); game.playerDied();
@@ -35,7 +39,7 @@ class Player extends Body {
   update(dt, game) {
     if (this.dead) return;
     const I = Input.state, P = Input.pressed, w = game.world, H = HEROES[this.hero];
-    for (const k of ['invul', 'cool', 'knifeT', 'slashT', 'landT', 'dashT', 'flip']) this[k] -= dt;
+    for (const k of ['invul', 'cool', 'knifeT', 'slashT', 'landT', 'dashT', 'flip', 'shieldT', 'cloakT']) this[k] -= dt;
     this.kick = Math.max(0, this.kick - dt * 40);
     this.push *= Math.max(0, 1 - dt * 9);
     const move = (I.right ? 1 : 0) - (I.left ? 1 : 0);
@@ -62,7 +66,7 @@ class Player extends Body {
     if (this.climbing) {
       this.vy = ((I.down ? 1 : 0) - (I.up ? 1 : 0)) * 100;
       if (!move) this.x += clamp((Math.floor(this.cx / D.TILE) + 0.5) * D.TILE - this.cx, -60 * dt, 60 * dt);
-      if (this.buffer > 0) { this.climbing = false; this.vy = -310; this.buffer = 0; Sound.play('jump'); }
+      if (this.buffer > 0) { this.climbing = false; this.vy = -360; this.buffer = 0; Sound.play('jump'); }
     } else {
       this.fall(dt);
       if (this.wall) {
@@ -70,13 +74,19 @@ class Player extends Body {
         else this.vy = Math.min(this.vy, 45);
         if (Math.random() < 0.15) game.dust(this.cx + this.wall * 6, this.y + this.h, 1);
       } else if (this.buffer > 0 && this.coyote > 0) {
-        this.vy = -372; this.coyote = 0; this.buffer = 0; this.jumps = 1; Sound.play('jump'); game.dust(this.cx, this.y + this.h, 5);
+        this.vy = -432; this.coyote = 0; this.buffer = 0; this.jumps = 1; Sound.play('jump'); game.dust(this.cx, this.y + this.h, 5);
       } else if (P.jump && this.hero === 'sayeh' && this.jumps < 2) {
-        this.vy = -335; this.jumps = 2; this.flip = 0.35; this.buffer = 0; Sound.play('jump'); game.dust(this.cx, this.y + this.h, 5);
+        this.vy = -385; this.jumps = 2; this.flip = 0.35; this.buffer = 0; Sound.play('jump'); game.dust(this.cx, this.y + this.h, 5);
       }
-      if (!I.jump && this.vy < -150 && !this.wall) this.vy = -150;
-      if (this.hero === 'shoale' && I.jump && this.vy > 35 && !this.onGround) {
-        this.vy = 35; game.particle(this.cx - this.dir * 8, this.y + 17, rand(-12, 12), rand(60, 120), pick(['#ffd24a', '#ff7a1e']), 0.18, 3, 0);
+      if (!I.jump && this.vy < -165 && !this.wall) this.vy = -165;
+      if (this.hero === 'shoale') {
+        if (this.onGround) this.fuel = Math.min(1.6, this.fuel + dt * 3);
+        else if (I.jump && this.vy > -160 && !this.wall) {
+          if (this.fuel > 0) { this.fuel -= dt; this.vy = Math.max(-165, this.vy - 2600 * dt); }
+          else this.vy = Math.min(this.vy, 70);                 // سوخت تمام شد: آرام پایین می‌آید
+          for (let i = 0; i < 2; i++) game.particle(this.cx - this.dir * 7, this.y + 17, rand(-18, 18), rand(90, 190), pick(['#fff0a0', '#ffb020', '#ff6a14']), 0.2, 3, 0);
+          if (Math.random() < 0.15) Sound.play('flame');
+        }
       }
     }
     if (this.dashT > 0) {
@@ -87,7 +97,7 @@ class Player extends Body {
     this.move(w, dt);
     if (wasAir && this.onGround && fallV > 230) { this.landT = 0.1; game.dust(this.cx, this.y + this.h, 7); if (fallV > 400) game.shake(3); }
     if (wasClimbing && this.onGround && I.down && !ladderBelow) this.climbing = false;
-    this.anim += (this.climbing ? Math.abs(this.vy) * 0.08 : Math.abs(this.vx) * 0.12) * dt;
+    this.anim += (this.climbing ? Math.abs(this.vy) * 0.08 : Math.abs(this.vx) * 0.098) * dt;
     if (this.onGround && move && (this.anim | 0) % 2 === 0 && Math.random() < 0.2) game.dust(this.cx - this.dir * 5, this.y + this.h, 1);
 
     if (I.fire && this.cool <= 0) this.shoot(game, H);
@@ -95,6 +105,7 @@ class Player extends Body {
     if (P.knife && this.knifeT <= 0) this.knife(game);
 
     this.x = clamp(this.x, 0, w.w * D.TILE - this.w);
+    if (this.y < -6) { this.y = -6; this.vy = Math.max(this.vy, 0); }     // سقف آسمان
     if (this.y > w.h * D.TILE + 20) { this.invul = 0; this.dashT = 0; this.die(game); }
   }
 
@@ -120,6 +131,15 @@ class Player extends Body {
       Sound.play('rocket');
     } else if (this.hero === 'sayeh') {
       this.slashT = 0.18; this.slash(game, 3); Sound.play('knife');
+    } else if (this.hero === 'nila') {
+      this.side ^= 1;
+      add(new Bullet(sx, y - 1 + this.side * 4, d * 600, rand(-14, 14))); flash(22, 6); game.shell(this.cx + d * 4, y - 2, d); Sound.play('shoot');
+    } else if (this.hero === 'poolad') {
+      add(new Bullet(sx, y, d * 320, 15, { kind: 'plasma', life: 1.6, dmg: 4, dig: 2, bounces: 3 })); flash(26, 9); Sound.play('rocket');
+    } else if (this.hero === 'meh') {
+      add(new Bullet(sx, y, d * 430, -20, { kind: 'knife', life: 0.9, dmg: 3, dig: 0 })); this.cloakT = 0; Sound.play('knife');
+    } else if (this.hero === 'azar') {
+      game.lightning(this.cx + d * 14, y, d); Sound.play('shotgun');
     } else {
       add(new Bullet(sx, y, d * 800, 0, { dmg: 6, dig: 3, pierce: 4, life: 0.8 })); flash(32, 10); game.shell(this.cx, y - 2, d); Sound.play('shotgun');
     }
@@ -138,6 +158,10 @@ class Player extends Body {
     if (this.ammo <= 0) return;
     this.ammo--;
     if (H.special === 'airstrike') game.airstrike(this.cx + this.dir * 90);
+    else if (H.special === 'slow') { game.slowT = 4; Sound.play('hiss'); game.say('زمان کند شد', 1.2); }
+    else if (H.special === 'shield') { this.shieldT = 4.5; Sound.play('flag'); }
+    else if (H.special === 'cloak') { this.cloakT = 5; Sound.play('hiss'); game.smoke(this.cx, this.cy, 10); }
+    else if (H.special === 'shock') game.shockwave(this.cx, this.cy);
     else if (H.special === 'dash') { this.dashT = 0.28; this.slashT = 0.28; this.climbing = false; Sound.play('rocket'); }
     else { game.grenades.push(new Grenade(this.cx - 3 + this.dir * 5, this.y + 2, this.dir, H.special)); this.knifeT = 0.2; this.throwing = true; Sound.play('knife'); }
   }
@@ -163,8 +187,17 @@ class Player extends Body {
   draw(g) {
     if (this.dead || (this.invul > 0 && (this.invul * 14 | 0) % 2)) return;
     const dir = this.wall || this.dir;
+    if (this.shieldT > 0) {
+      g.strokeStyle = this.shieldT > 1 || (this.shieldT * 10 | 0) % 2 ? '#6ad4ff' : '#fff'; g.lineWidth = 2;
+      g.beginPath(); g.arc(this.cx, this.cy - 3, 19, 0, 6.3); g.stroke();
+    }
+    if (this.hero === 'shoale' && this.fuel < 1.6) {
+      g.fillStyle = '#000'; g.fillRect(this.cx - 10, this.y + this.h + 3, 20, 3);
+      g.fillStyle = '#ffb020'; g.fillRect(this.cx - 10, this.y + this.h + 3, 20 * Math.max(0, this.fuel / 1.6), 3);
+    }
     const pose = poseOf(this, this.anim, this.climbing, this.wall, this.landT);
     g.save();
+    if (this.cloakT > 0) g.globalAlpha = 0.3;
     g.translate(Math.round(this.cx), Math.round(this.y + this.h));
     g.scale(dir, 1);
     // کشیدگی هنگام پرش و پهن‌شدن هنگام فرود
