@@ -3,17 +3,19 @@
 const Input = (() => {
   const keys = {};
   const touches = new Map();
-  const state = { left: false, right: false, up: false, down: false, jump: false, fire: false, special: false, knife: false };
+  const state = { left: false, right: false, up: false, down: false, jump: false, fire: false, special: false, knife: false, s1: false, s2: false };
   const pressed = {};
   let prev = {};
   let taps = [];
   let usingTouch = 'ontouchstart' in window;
+  let extra = {};
 
   const MAP = {
     ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
     ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down',
     Space: 'jump', KeyK: 'jump', KeyZ: 'jump', KeyJ: 'fire', KeyX: 'fire',
     KeyL: 'special', KeyC: 'special', KeyI: 'knife', KeyV: 'knife',
+    KeyU: 's1', ShiftLeft: 's1', KeyO: 's2', KeyE: 's2',
   };
 
   // جای دکمه‌ها در مختصات منطقی صفحه
@@ -26,6 +28,9 @@ const Input = (() => {
         { id: 'jump', x: W - 84, y: H - 28, r: 23 },
         { id: 'knife', x: W - 88, y: H - 80, r: 18 },
         { id: 'special', x: W - 40, y: H - 106, r: 18 },
+        // دکمه‌های اضافه فقط برای قهرمان‌هایی که لازم دارند
+        ...(extra.s1 ? [{ id: 's1', x: W - 132, y: H - 28, r: 18 }] : []),
+        ...(extra.s2 ? [{ id: 's2', x: W - 134, y: H - 74, r: 18 }] : []),
       ],
       pause: { x: W / 2, y: 13, r: 13 },
     };
@@ -51,7 +56,7 @@ const Input = (() => {
       const p = toLogical(e), L = layout();
       let role = null;
       if (p.x < D.viewW * 0.42 && p.y > D.VIEW_H * 0.35) role = 'pad';
-      else if (p.x > D.viewW * 0.58 && p.y > D.VIEW_H * 0.35) role = 'btn';
+      else if (p.x > D.viewW * 0.56 && p.y > D.VIEW_H * 0.35) role = 'btn';
       touches.set(e.pointerId, { ...p, role });
       taps.push(p);
       if (Math.hypot(p.x - L.pause.x, p.y - L.pause.y) < L.pause.r + 6) pressed.pauseKey = true;
@@ -93,5 +98,5 @@ const Input = (() => {
 
   function consume() { pressed.pauseKey = false; pressed.confirm = false; taps = []; for (const k in state) pressed[k] = false; }
 
-  return { state, pressed, attach, update, consume, layout, get taps() { return taps; }, get usingTouch() { return usingTouch; } };
+  return { state, pressed, attach, update, consume, layout, setExtra(e) { extra = e || {}; }, get extra() { return extra; }, get taps() { return taps; }, get usingTouch() { return usingTouch; } };
 })();

@@ -103,7 +103,14 @@ const Render = (() => {
     g.drawImage(Sprites.man(p.hero, 'idle0'), 9, 0, 21, 17, 5, 6, 24, 20);
     for (let i = 0; i < p.ammo; i++) { g.fillStyle = '#e9edf2'; g.fillRect(31 + i * 6, 8, 3, 8); g.fillStyle = '#f2b63a'; g.fillRect(31 + i * 6, 8, 3, 2); }
     text(g, `جان ${game.lives}`, 112, 23, 9, '#fff', 'right');
-    text(g, HEROES[p.hero].name, 112, 12, 9, '#ffe14a', 'right');
+    const H_ = HEROES[p.hero];
+    if (H_.kit) {
+      for (let i = 0; i < p.hp; i++) { g.fillStyle = '#e0392b'; g.fillRect(31 + i * 7, 19, 5, 5); }
+      const note = H_.mag ? (p.reload > 0 ? 'پر کردن…' : `تیر ${p.mag}`) : H_.knives ? `خنجر ${p.knives}` : '';
+      if (note) text(g, note, 32, 10, 8, '#fff', 'left');
+      if (p.cd.special > 0) text(g, `ویژه ${Math.ceil(p.cd.special)}`, 62, 22, 8, '#9fb2c2');
+    }
+    text(g, HEROES[p.hero].name, 112, 12, 8, '#ffe14a', 'right');
     text(g, String(game.score), W - 6, 11, 10, '#fff', 'right');
     text(g, `نجات ${game.rescued}/${game.totalCages}`, W - 6, 24, 9, '#8fe0ff', 'right');
     const boss = game.boss;
@@ -135,7 +142,7 @@ const Render = (() => {
       g.beginPath(); g.moveTo(x + dx * 9, y + dy * 9); g.lineTo(x - dy * 8 - dx * 2, y + dx * 8 - dy * 2); g.lineTo(x + dy * 8 - dx * 2, y - dx * 8 - dy * 2); g.fill();
     };
     arrow(-1, 0, s.left); arrow(1, 0, s.right); arrow(0, -1, s.up); arrow(0, 1, s.down);
-    const labels = { fire: 'آتش', jump: 'پرش', knife: 'چاقو', special: 'ویژه' };
+    const labels = { fire: 'آتش', jump: 'پرش', knife: 'ضربه', special: 'ویژه', ...Input.extra };
     for (const b of L.buttons) { circle(b.x, b.y, b.r, s[b.id]); text(g, labels[b.id], b.x, b.y, b.r > 20 ? 11 : 9, '#fff'); }
   }
 

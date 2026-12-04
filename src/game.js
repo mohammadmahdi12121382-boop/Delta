@@ -8,7 +8,7 @@ class Game {
     this.level = level; this.world = level.world;
     Object.assign(this, {
       enemies: [], props: [], bullets: [], grenades: [], particles: [], bombs: [], pending: [], strikes: [],
-      corpses: [], bolts: [], slowT: 0, freeze: 0, fires: [], score: 0, kills: 0, lives: 3, rescued: 0, totalCages: 0, shakeAmt: 0, msg: '', msgT: 0, respawnT: 0,
+      corpses: [], bolts: [], mines: [], spear: null, slowT: 0, freeze: 0, fires: [], score: 0, kills: 0, lives: 3, rescued: 0, totalCages: 0, shakeAmt: 0, msg: '', msgT: 0, respawnT: 0,
       boss: null, chopper: null, endT: 0, elapsed: 0,
     });
     for (const t of level.things) {
@@ -20,7 +20,7 @@ class Game {
       else if (t.type === 'boss') { this.boss = new Boss(x, y); this.enemies.push(this.boss); }
       else this.props.push(new Prop(t.type, x, y));
     }
-    this.player = new Player(this.checkpoint.x, this.checkpoint.y, 'raad');
+    this.player = new Player(this.checkpoint.x, this.checkpoint.y, Menu.startHero);
     this.camX = 0; this.camY = this.player.y - D.VIEW_H * 0.6;
   }
 
@@ -32,7 +32,7 @@ class Game {
     this.rescued++; this.lives++; this.score += 500; Sound.play('rescue');
     const next = pick(Object.keys(HEROES).filter(h => h !== this.player.hero));
     this.player.dashT = 0;
-    this.player.setHero(next); this.player.invul = Math.max(this.player.invul, 1);
+    this.player.setHero(next); this.spear = null; this.player.invul = Math.max(this.player.invul, 1);
     this.say(`${HEROES[next].name} به تیم پیوست — ${HEROES[next].gun}`);
     this.debris(cage.cx, cage.cy, ['#8a929d', '#4a5058'], 14);
   }
@@ -52,7 +52,7 @@ class Game {
     }
     const hero = pick(Object.keys(HEROES));
     this.player = new Player(x, y, hero);
-    this.slowT = 0;
+    this.slowT = 0; this.spear = null; this.mines = [];
     this.bullets = this.bullets.filter(b => b.friendly);
     this.bombs = [];
     for (const e of this.enemies) if (e instanceof Enemy && Math.abs(e.cx - x) < 130) { e.dead = true; }
@@ -200,6 +200,44 @@ class Game {
     for (const o of this.props) if (!o.dead && o.shootable && Math.hypot(o.cx - x, o.cy - y) < 80) o.hit(5, this);
   }
 
+  // نیزه می‌رود، از دشمن‌ها رد می‌شود و به دست صاحبش برمی‌گردد
+  updateSpear(dt) {
+    const s = this.spear, p = this.player;
+    if (!s) return;
+    if (p.dead || p.hero !== 'hunter') { this.spear = null; return; }
+    s.t += dt;
+    if (!s.back && s.t > 0.36) { s.back = true; s.hit.clear(); }
+    if (s.back) {
+      const dx = p.cx - s.x, dy = p.cy - s.y, d = Math.hypot(dx, dy) || 1;
+      s.vx = dx / d * 520; s.vy = dy / d * 520;
+      if (d < 14 || s.t > 3) { this.spear = null; Sound.play('hit'); return; }
+    }
+    for (let k = 0; k < 4; k++) {
+      s.x += s.vx * dt / 4; s.y += s.vy * dt / 4;
+      const box = { x: s.x - 9, y: s.y - 5, w: 18, h: 10 };
+      for (const e of this.enemies) if (!e.dead && !s.hit.has(e) && overlap(box, e)) { s.hit.add(e); e.hurt(s.dmg, sign(s.vx), this); }
+      for (const o of this.props) if (!o.dead && o.shootable && !s.hit.has(o) && overlap(box, o)) { s.hit.add(o); o.hit(1, this); }
+      this.burstCorpses(box, sign(s.vx));
+      if (!s.back && this.world.solidAt(s.x, s.y)) { this.world.damage(Math.floor(s.x / D.TILE), Math.floor(s.y / D.TILE), 1, this); s.back = true; s.hit.clear(); }
+    }
+  }
+  // مین مغناطیسی: دشمن‌های نزدیک را می‌کشد و بعد منفجر می‌شود
+  updateMines(dt) {
+    for (const m of this.mines) {
+      m.t += dt;
+      if (!this.world.solidAt(m.x, m.y + 5)) m.y += 140 * dt;
+      const near = this.enemies.filter(e => e instanceof Enemy && !e.dead && Math.hypot(e.cx - m.x, e.cy - m.y) < 80);
+      if (m.t > 0.6 && near.length && m.pull === undefined) { m.pull = 1; Sound.play('hiss'); }
+      if (m.pull !== undefined) {
+        m.pull -= dt;
+        for (const e of near) e.knock = sign(m.x - e.cx) * 110;
+        if (m.pull <= 0) { m.dead = true; this.explode(m.x, m.y - 4, 44, true); }
+      }
+      if (m.t > 20) m.dead = true;
+    }
+    this.mines = this.mines.filter(m => !m.dead);
+  }
+
   airstrike(x) {
     this.say('حملهٔ هوایی!', 1.2); Sound.play('alert');
     for (let i = 0; i < 5; i++) this.strikes.push({ t: 0.35 + i * 0.12, x: x + (i - 2) * 30 });
@@ -231,6 +269,7 @@ class Game {
     if (this.freeze > 0) { this.freeze -= dt; return; }
 
     this.msgT -= dt; this.elapsed += dt;
+    Input.setExtra(HEROES[this.player.hero].labels);
     const p = this.player;
     if (this.state === 'play') p.update(dt, this);
     if (p.dead) { this.respawnT -= dt; if (this.respawnT <= 0) this.respawn(); }
@@ -261,6 +300,8 @@ class Game {
     }
     for (const q of this.pending) { q.t -= dt; if (q.t <= 0) { q.dead = true; this.explode(q.x, q.y, q.r, false); } }
     this.world.update(dt, this);
+    this.updateSpear(dt);
+    this.updateMines(edt);
     this.updateParticles(dt);
     this.updateCorpses(dt);
     for (const f of this.fires) {
@@ -331,8 +372,25 @@ class Game {
     this.player.draw(g);
     for (const b of this.bullets) b.draw(g);
     for (const n of this.grenades) n.draw(g);
+    if (this.spear) {
+      const s = this.spear;
+      g.save(); g.translate(s.x, s.y); g.rotate(s.back ? this.time * 24 : Math.atan2(s.vy, s.vx));
+      g.fillStyle = '#6a6e78'; g.fillRect(-14, -1, 28, 2); g.fillStyle = '#e8f4fa'; g.fillRect(12, -2, 7, 4); g.fillRect(-19, -2, 7, 4); g.fillStyle = '#2f9a92'; g.fillRect(-2, -2, 5, 4);
+      g.restore();
+    }
+    for (const m of this.mines) {
+      g.fillStyle = '#4a4e58'; g.fillRect(m.x - 5, m.y - 1, 10, 4);
+      g.fillStyle = m.pull !== undefined || (this.time * 3 | 0) % 2 ? '#ff7a1e' : '#2f9a92'; g.fillRect(m.x - 1, m.y - 3, 3, 3);
+      if (m.pull !== undefined) { g.strokeStyle = 'rgba(80,220,210,.6)'; g.lineWidth = 1; g.beginPath(); g.arc(m.x, m.y, 80 * ((m.pull * 3) % 1), 0, 6.3); g.stroke(); }
+    }
+    // نشانه‌گذاری دشمن‌ها (حالت شکار، دید ویژه، حس شکارچی)
+    const pl = this.player;
+    if (pl.huntT > 0 || pl.senseT > 0 || pl.hero === 'giso') for (const e of this.enemies) {
+      if (e.dead || (e === this.boss && !e.active) || (pl.hero === 'giso' && Math.hypot(e.cx - pl.cx, e.cy - pl.cy) > 150)) continue;
+      g.strokeStyle = '#ff7a2a'; g.lineWidth = 1; g.strokeRect(Math.round(e.x) - 2.5, Math.round(e.y) - 4.5, e.w + 5, e.h + 6);
+    }
     for (const b of this.bolts) for (const [col, wd] of [['#3fb8ff', 4], ['#f0fcff', 1.5]]) {
-      g.strokeStyle = col; g.lineWidth = wd; g.beginPath(); g.moveTo(...b.points[0]);
+      g.strokeStyle = b.color && wd > 2 ? b.color : col; g.lineWidth = wd; g.beginPath(); g.moveTo(...b.points[0]);
       for (let i = 1; i < b.points.length; i++) {
         const [ax, ay] = b.points[i - 1], [bx, by] = b.points[i];
         for (let k = 1; k < 5; k++) g.lineTo(ax + (bx - ax) * k / 5 + rand(-5, 5), ay + (by - ay) * k / 5 + rand(-5, 5));

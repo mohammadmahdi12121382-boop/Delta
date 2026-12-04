@@ -40,6 +40,14 @@ class Bullet {
   }
   update(dt, game) {
     this.life -= dt;
+    if (this.homing) {                                 // موشک هدایت‌شونده
+      this.age = (this.age || 0) + dt;
+      if (this.homing.dead) this.homing = Act.targets(game, { cx: this.x, cy: this.y }, 220, 1)[0] || null;
+      if (this.homing && this.age > 0.18) {
+        const a = Math.atan2(this.homing.cy - this.y, this.homing.cx - this.x), k = Math.min(1, dt * 9);
+        this.vx += (Math.cos(a) * 340 - this.vx) * k; this.vy += (Math.sin(a) * 340 - this.vy) * k;
+      }
+    }
     if (this.life <= 0) { this.dead = true; if (this.kind === 'rocket') game.explode(this.x, this.y, 34, this.friendly); return; }
     if (this.kind === 'flame') { this.vy -= 60 * dt; this.vx *= 1 - 2.2 * dt; }
     if (this.kind === 'plasma') this.vy += 380 * dt;
@@ -66,7 +74,7 @@ class Bullet {
       }
     } else {
       const p = game.player;
-      if (!p.dead && p.shieldT > 0 && Math.hypot(this.x - p.cx, this.y - p.cy) < 20) { this.friendly = true; this.vx = -this.vx; this.vy = -this.vy; Sound.play('hit'); return; }
+      if (!p.dead && p.shieldT > 0 && !p.shieldHits && Math.hypot(this.x - p.cx, this.y - p.cy) < 20) { this.friendly = true; this.vx = -this.vx; this.vy = -this.vy; Sound.play('hit'); return; }
       if (!p.dead && overlap(box, p)) { this.dead = true; p.hurt(game); return; }
     }
     for (const o of game.props) {

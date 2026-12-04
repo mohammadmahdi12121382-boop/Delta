@@ -6,7 +6,7 @@ const HEROES = {
   kooh:   { name: 'کوه',   gun: 'ساچمه‌ای',     trait: 'مشت سنگ‌شکن',       sp: 'دینامیت',     rate: 0.55, special: 'dynamite',  ammo: 3, speed: 128, recoil: 170, kick: 7, shake: 4 },
   shoale: { name: 'شعله',  gun: 'شعله‌افکن',    trait: 'پرواز با جت‌پک',     sp: 'بمب آتش‌زا',  rate: 0.04, special: 'firebomb',  ammo: 3, speed: 144, recoil: 5,   kick: 1, shake: 0.4 },
   tir:    { name: 'تیر',   gun: 'بازوکا',       trait: 'لگد شدید',          sp: 'حملهٔ هوایی', rate: 0.8,  special: 'airstrike', ammo: 2, speed: 132, recoil: 230, kick: 9, shake: 4 },
-  sayeh:  { name: 'سایه',  gun: 'شمشیر',        trait: 'پرش دوتایی',        sp: 'یورش',        rate: 0.24, special: 'dash',      ammo: 4, speed: 168, recoil: 0,   kick: 0, shake: 0.5 },
+  sayeh:  { name: 'تیغه',  gun: 'شمشیر',        trait: 'پرش دوتایی',        sp: 'یورش',        rate: 0.24, special: 'dash',      ammo: 4, speed: 168, recoil: 0,   kick: 0, shake: 0.5 },
   oghab:  { name: 'عقاب',  gun: 'تک‌تیر',       trait: 'تیر نفوذی',         sp: 'نارنجک',      rate: 0.75, special: 'grenade',   ammo: 3, speed: 138, recoil: 140, kick: 8, shake: 3 },
   nila:   { name: 'نیلا',  gun: 'دو تپانچه',    trait: 'شلیک پشت‌سرهم',     sp: 'کند کردن زمان', rate: 0.08, special: 'slow',    ammo: 2, speed: 162, recoil: 8,   kick: 3, shake: 0.8 },
   poolad: { name: 'پولاد', gun: 'گوی انرژی',    trait: 'گوی کمانه‌کننده',    sp: 'سپر انرژی',   rate: 0.4,  special: 'shield',    ammo: 2, speed: 130, recoil: 70,  kick: 5, shake: 2 },
@@ -14,6 +14,7 @@ const HEROES = {
   azar:   { name: 'آذرخش', gun: 'تفنگ صاعقه',   trait: 'برق زنجیره‌ای',      sp: 'موج ضربه',    rate: 0.35, special: 'shock',     ammo: 3, speed: 148, recoil: 30,  kick: 4, shake: 2 },
 };
 
+const game_spearOut = () => !!(window.__game && window.__game.spear);
 const poseOf = (b, anim, climbing, wall, landT) => {
   if (climbing) return 'climb' + ((anim | 0) % 2);
   if (wall) return 'wall';
@@ -30,8 +31,24 @@ class Player extends Body {
       kick: 0, push: 0, landT: 0, spin: 0, jumps: 0, dashT: 0, flip: 0, fuel: 1.6, shieldT: 0, cloakT: 0, side: 0 });
     this.setHero(hero);
   }
-  setHero(h) { this.hero = h; this.ammo = HEROES[h].ammo; this.shieldT = 0; this.cloakT = 0; this.fuel = 1.6; }
-  hurt(game) { if (!this.dead && this.invul <= 0 && this.dashT <= 0 && this.shieldT <= 0) this.die(game); }
+  setHero(h) {
+    const H = HEROES[h];
+    this.hero = h; this.ammo = H.ammo; this.fuel = 1.6;
+    Object.assign(this, { hp: H.hp || 1, energy: 100, mag: H.mag || 0, reload: 0, knives: H.knives || 0, cd: {}, charge: 0, combo: 0, comboT: 0,
+      shieldT: 0, shieldHits: 0, cloakT: 0, huntT: 0, powerT: 0, mintT: 0, senseT: 0, focusT: 0, focusTick: 0, rollT: 0, rollDir: 1, slideT: 0,
+      parryT: 0, counterT: 0, rushT: 0, fireRush: false, hover: false, plunge: false, chain: null, swing: null, beam: null, flying: 0, beamTick: 0,
+      potions: { anar: 1, zaferan: 1, nana: 1 } });
+  }
+  hurt(game) {
+    if (this.dead || this.invul > 0 || this.dashT > 0) return;
+    if (this.shieldT > 0) {
+      if (this.shieldHits > 0 && --this.shieldHits === 0) { this.shieldT = 0; this.invul = 0.6; Act.wave(game, this.cx, this.cy, 50, 4, 200); }   // شکستن سپر
+      else if (this.shieldHits > 0) this.invul = 0.2;
+      return;
+    }
+    if (this.hp > 1) { this.hp--; this.invul = 1.1; game.blood(this.cx, this.cy, -this.dir, 6); game.shake(4); Sound.play('hit'); return; }
+    this.die(game);
+  }
   die(game) {
     if (this.dead) return;
     this.dead = true; game.gib(this, this.hero, -this.dir); game.gore(this.cx, this.cy, 0); Sound.play('die'); game.playerDied();
@@ -41,6 +58,11 @@ class Player extends Body {
     const I = Input.state, P = Input.pressed, w = game.world, H = HEROES[this.hero];
     for (const k of ['invul', 'cool', 'knifeT', 'slashT', 'landT', 'dashT', 'flip', 'shieldT', 'cloakT']) this[k] -= dt;
     this.kick = Math.max(0, this.kick - dt * 40);
+    for (const k of ['huntT', 'powerT', 'mintT', 'senseT', 'focusT', 'rollT', 'slideT', 'parryT', 'counterT', 'rushT', 'flying']) this[k] -= dt;
+    for (const k in this.cd) this.cd[k] -= dt;
+    if (this.swing && (this.swing.t -= dt) <= 0) this.swing = null;
+    if (H.energy) this.energy = Math.min(100, this.energy + (this.flying > 0 ? 0 : this.onGround ? 18 : 7) * dt);
+    const kit = KITS[this.hero];
     this.push *= Math.max(0, 1 - dt * 9);
     const move = (I.right ? 1 : 0) - (I.left ? 1 : 0);
     if (move) this.dir = move;
@@ -89,9 +111,10 @@ class Player extends Body {
         }
       }
     }
+    if (kit && kit.move) kit.move(this, game, dt);
     if (this.dashT > 0) {
       this.vx = this.dir * 380; this.vy = 0;
-      this.slash(game, 6); game.particle(this.cx - this.dir * 8, this.cy + rand(-8, 8), 0, 0, '#17b3a4', 0.2, 4, 0);
+      if (this.hero === 'sayeh') this.slash(game, 6); game.particle(this.cx - this.dir * 8, this.cy + rand(-8, 8), 0, 0, '#17b3a4', 0.2, 4, 0);
     }
     const wasAir = !this.onGround, fallV = this.vy, wasClimbing = this.climbing;
     this.move(w, dt);
@@ -100,9 +123,12 @@ class Player extends Body {
     this.anim += (this.climbing ? Math.abs(this.vy) * 0.08 : Math.abs(this.vx) * 0.098) * dt;
     if (this.onGround && move && (this.anim | 0) % 2 === 0 && Math.random() < 0.2) game.dust(this.cx - this.dir * 5, this.y + this.h, 1);
 
-    if (I.fire && this.cool <= 0) this.shoot(game, H);
-    if (P.special) this.useSpecial(game, H);
-    if (P.knife && this.knifeT <= 0) this.knife(game);
+    if (kit) kit.act(this, game, dt);
+    else {
+      if (I.fire && this.cool <= 0) this.shoot(game, H);
+      if (P.special) this.useSpecial(game, H);
+      if (P.knife && this.knifeT <= 0) this.knife(game);
+    }
 
     this.x = clamp(this.x, 0, w.w * D.TILE - this.w);
     if (this.y < -6) { this.y = -6; this.vy = Math.max(this.vy, 0); }     // سقف آسمان
@@ -201,7 +227,8 @@ class Player extends Body {
     g.translate(Math.round(this.cx), Math.round(this.y + this.h));
     g.scale(dir, 1);
     // کشیدگی هنگام پرش و پهن‌شدن هنگام فرود
-    if (this.flip > 0) { g.translate(0, -12); g.rotate((1 - this.flip / 0.35) * Math.PI * 2); g.translate(0, 12); }
+    if (this.slideT > 0) { g.translate(-4, 0); g.rotate(-0.75); }
+    else if (this.flip > 0) { g.translate(0, -12); g.rotate((1 - this.flip / 0.35) * Math.PI * 2); g.translate(0, 12); }
     else if (!this.onGround && !this.climbing && this.vy < -150) g.scale(0.92, 1.1);
     else if (this.landT > 0) g.scale(1.12, 0.9);
     // لگد: تنه کمی به عقب خم می‌شود
@@ -230,9 +257,24 @@ class Player extends Body {
     } else {
       const climbRaise = this.climbing ? -1.2 + ((this.anim | 0) % 2) * 0.4 : 0;
       g.rotate(climbRaise - this.kick * 0.03);
-      g.drawImage(Sprites.arm(this.climbing ? 'hostage' : this.hero), -8 - this.kick, -8);
+      const empty = this.climbing || (this.hero === 'hunter' && game_spearOut());
+      g.drawImage(Sprites.arm(empty ? 'hostage' : this.hero), -8 - this.kick, -8);
     }
     g.restore();
+    if (this.swing) {                                  // رد ضربه
+      const s = this.swing, k = 1 - s.t / s.dur;
+      g.save(); g.translate(this.cx, this.cy - 2); g.scale(this.dir, 1); g.rotate(s.a);
+      g.strokeStyle = s.color; g.globalAlpha = 0.9 - k * 0.5; g.lineWidth = 4;
+      g.beginPath(); g.arc(0, 0, s.r, -1.4, -1.4 + 2.8 * Math.min(1, k * 1.6)); g.stroke(); g.restore();
+    }
+    if (this.beam) for (const off of [0, 3]) for (const [c, wd] of [['rgba(255,70,20,.8)', 2.5], ['#fff0c0', 1]]) {
+      g.strokeStyle = c; g.lineWidth = wd; g.beginPath(); g.moveTo(this.beam.x, this.beam.y + off); g.lineTo(this.beam.tx, this.beam.ty + off); g.stroke();
+    }
+    if (this.charge >= 0.28) { g.fillStyle = (this.charge * 12 | 0) % 2 ? '#fff' : '#ffb020'; g.fillRect(this.cx - 6, this.y + this.h + 3, 12, 2); }
+    if (HEROES[this.hero].energy) {
+      g.fillStyle = '#000'; g.fillRect(this.cx - 10, this.y + this.h + 3, 20, 3);
+      g.fillStyle = '#7fe0ff'; g.fillRect(this.cx - 10, this.y + this.h + 3, 20 * Math.max(0, this.energy) / 100, 3);
+    }
     g.fillStyle = '#ffe14a';
     const x = Math.round(this.cx), y = Math.round(this.y) - 18;
     g.fillRect(x - 3, y, 7, 2); g.fillRect(x - 1, y + 2, 3, 2);

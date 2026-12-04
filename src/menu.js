@@ -14,6 +14,7 @@ const Updater = {
 window.Updater = Updater;
 
 const Menu = {
+  startHero: 'hunter', page: 0,
   buttons(game) {
     const mid = D.viewW / 2;
     const b = (id, label, y, x = mid, w = 150) => ({ id, label, x: x - w / 2, y, w, h: 23 });
@@ -23,7 +24,8 @@ const Menu = {
     if (game.state === 'pause') return [
       b('resume', 'ادامه', 84), b('restart', 'شروع دوباره', 111),
       b('sound', Sound.muted ? 'صدا: خاموش' : 'صدا: روشن', 138), b('menu', 'منوی اصلی', 165)];
-    if (game.state === 'heroes') return [b('menu', 'برگشت', 211)];
+    if (game.state === 'heroes') return [
+      b('menu', 'برگشت', 211, mid - 80, 100), b('page', 'صفحهٔ بعد', 211, mid + 40, 100), ...this.cards()];
     if (game.state === 'update') {
       const list = [];
       if (Updater.state === 'available') list.push(b('install', 'دانلود و نصب', 150));
@@ -34,8 +36,15 @@ const Menu = {
     return [];
   },
 
+  // کارت هر قهرمان؛ با لمس، قهرمانِ شروع انتخاب می‌شود
+  cards() {
+    const cw = Math.min(130, (D.viewW - 8) / 4), ids = Object.keys(HEROES);
+    return ids.slice(this.page * 8, this.page * 8 + 8).map((id, i) => ({ id: 'pick:' + id, hero: id, card: true, x: D.viewW / 2 - cw * 2 + (i % 4) * cw + 1, y: 2 + Math.floor(i / 4) * 91, w: cw - 2, h: 87 }));
+  },
   handle(game, id) {
     Sound.play('alert');
+    if (id.startsWith('pick:')) { this.startHero = id.slice(5); return; }
+    if (id === 'page') { this.page = (this.page + 1) % Math.ceil(Object.keys(HEROES).length / 8); return; }
     if (id === 'start') { game.load(); game.state = 'play'; game.say('قفس‌ها را با شلیک بشکن و گروگان‌ها را نجات بده', 4); goFullscreen(); }
     else if (id === 'heroes') game.state = 'heroes';
     else if (id === 'update') { game.state = 'update'; Updater.check(); }
@@ -63,23 +72,22 @@ const Menu = {
       g.fillStyle = '#19b3a6'; g.beginPath(); g.moveTo(mid, 8); g.lineTo(mid + 18, 38); g.lineTo(mid - 18, 38); g.fill();
       g.fillStyle = '#0b1218'; g.beginPath(); g.moveTo(mid, 20); g.lineTo(mid + 8, 33); g.lineTo(mid - 8, 33); g.fill();
       text(g, 'DELTA STRIKE', mid, 55, 26, '#ffe14a');
-      const ids = Object.keys(HEROES), gap = Math.min(46, (W - 40) / ids.length);
+      const ids = Object.keys(HEROES), gap = Math.min(46, (W - 36) / ids.length);
       ids.forEach((h, i) => Render.hero(g, h, mid + (i - (ids.length - 1) / 2) * gap - 5, 100, 1));
       text(g, `نسخه ${D.VERSION}`, W - 8, H - 10, 8, '#9fb2c2', 'right');
     } else if (game.state === 'pause') text(g, 'توقف', mid, 55, 22, '#ffe14a');
     else if (game.state === 'heroes') {
-      const cw = Math.min(112, (W - 8) / 5);
-      Object.entries(HEROES).forEach(([id, h], i) => {
-        const x = mid - cw * 2.5 + (i % 5) * cw, y = 2 + Math.floor(i / 5) * 91;
-        g.fillStyle = 'rgba(25,60,80,.7)'; g.fillRect(x + 1, y, cw - 2, 88);
-        Render.hero(g, id, x + cw / 2 - 5, y + 33, 1);
-        text(g, h.name, x + cw / 2, y + 42, 10, '#ffe14a');
-        text(g, h.gun, x + cw / 2, y + 54, 8, '#fff');
-        text(g, h.trait, x + cw / 2, y + 66, 8, '#bcd');
-        text(g, h.sp, x + cw / 2, y + 79, 8, '#8fe0ff');
-      });
-      text(g, 'دیوار: به سمتش + پرش  •  کندن زیر پا: پایین + چاقو', mid, 192, 9, '#fff');
-      text(g, 'قفس را بشکن، بعد گروگان را لمس کن', mid, 204, 9, '#fff');
+      for (const c of this.cards()) {
+        const h = HEROES[c.hero], mx = c.x + c.w / 2, on = c.hero === this.startHero;
+        g.fillStyle = on ? 'rgba(30,140,130,.9)' : 'rgba(25,60,80,.75)'; g.fillRect(c.x, c.y, c.w, c.h);
+        Render.hero(g, c.hero, mx - 5, c.y + 33, 1);
+        text(g, h.name, mx, c.y + 42, 10, '#ffe14a');
+        text(g, h.gun, mx, c.y + 54, 8, '#fff');
+        text(g, h.trait, mx, c.y + 66, 8, '#bcd');
+        text(g, 'ویژه: ' + h.sp, mx, c.y + 78, 8, '#8fe0ff');
+      }
+      text(g, 'برای شروع با هر قهرمان، کارتش را لمس کن', W / 2, 194, 9, '#fff');
+      text(g, `صفحه ${this.page + 1} از ${Math.ceil(Object.keys(HEROES).length / 8)}`, W / 2, 204, 8, '#9fb2c2');
     } else if (game.state === 'update') {
       const u = Updater, i = u.info || {};
       text(g, 'به‌روزرسانی', mid, 40, 20, '#ffe14a');
@@ -94,6 +102,7 @@ const Menu = {
       if (u.state === 'error') text(g, u.message, mid, 124, 9, '#ff9a8a');
     }
     for (const b of this.buttons(game)) {
+      if (b.card) continue;
       const main = b.id === 'start' || b.id === 'install';
       g.fillStyle = main ? '#12877e' : '#1d2f40'; g.fillRect(b.x, b.y, b.w, b.h);
       g.fillStyle = main ? '#3fd8c8' : '#4a708c'; g.fillRect(b.x, b.y, b.w, 2);

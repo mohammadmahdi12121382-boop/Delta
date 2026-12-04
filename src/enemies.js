@@ -111,6 +111,7 @@ class Enemy extends Body {
       }
     }
     if (this.fuse >= 0) { this.fuse -= dt; this.flash = (this.fuse * 20 | 0) % 2 ? 0.05 : 0; if (this.fuse < 0) this.die(0, game); }
+    if (this.knock) { this.vx += this.knock; this.knock *= Math.max(0, 1 - dt * 7); if (Math.abs(this.knock) < 8) this.knock = 0; }
     this.fall(dt);
     const vy = this.vy;
     this.move(w, dt);
