@@ -28,7 +28,7 @@ const Sprites = (() => {
 
   const LOOKS = {
     // ── قهرمان‌ها ──
-    raad:   { skin: '#c99668', hair: '#2a1e14', vest: '#5a6b38', pants: '#48522f', boots: '#3c3020', bandana: '#c5382a', accent: '#e3bb3a', pack: '#4a5830', stubble: true },
+    raad:   { skin: '#d29a70', hair: '#141210', vest: '#3e5a28', pants: '#5a3f22', boots: '#171614', bandana: '#c3201a', accent: '#e3bb3a', bare: true, strap: '#4a6a30', stubble: true, hairBig: true, wide: 1, noPack: true },
     kooh:   { skin: '#a97a4e', hair: '#2b2018', vest: '#4f5d34', pants: '#4b5334', boots: '#31281b', helmet: '#4f5d34', accent: '#caa03a', bare: true, strap: '#5b4127', beard: true, wide: 1 },
     shoale: { skin: '#cd986c', hair: '#2a211a', vest: '#4a522f', pants: '#434c2c', boots: '#382e1e', tank: '#b4511f', helmet: '#c8901e', accent: '#e07418', stubble: true },
     tir:    { skin: '#d09a6f', hair: '#2b231c', vest: '#5b6b3c', pants: '#4a5530', boots: '#3a2f1f', helmet: '#5a6a3c', accent: '#d8b455', pack: '#4f5d33', mustache: true },
@@ -54,7 +54,7 @@ const Sprites = (() => {
 
   // حالت پاها: [x پای عقب، بالا آمدن، x پای جلو، بالا آمدن]
   const POSES = {
-    idle0: [13, 0, 18, 0], idle1: [13, 0, 18, 0],
+    idle0: [12, 0, 20, 0], idle1: [12, 0, 20, 0],
     run0: [10, 0, 20, 1], run1: [14, 3, 18, 0], run2: [20, 1, 11, 0], run3: [17, 0, 14, 3],
     jump: [13, 4, 19, 2], fall: [11, 1, 20, 3], land: [11, 0, 20, 0],
     climb0: [13, 4, 18, 0], climb1: [13, 0, 18, 4], wall: [15, 3, 18, 0],
@@ -147,7 +147,8 @@ const Sprites = (() => {
 
       if (L.bare) {                                              // رکابی + شانهٔ لخت
         r(sx, 11 + y, sw, 1, skin);
-        r(sx, 12 + y, 2, 3, skin); r(sx + sw - 2, 12 + y, 2, 3, skin);
+        r(sx - 1, 12 + y, 3, 4, skin); r(sx + sw - 2, 12 + y, 3, 4, skin);
+        r(sx - 1, 12 + y, 3, 1, skin); r(sx - 1, 15 + y, 3, 1, skD);
         r(sx + 2, 12 + y, sw - 4, 7, gear);
         r(sx + 2, 12 + y, sw - 4, 1, geL);
         r(sx + 3, 13 + y, sw - 6, 1, geD);
@@ -199,7 +200,7 @@ const Sprites = (() => {
         if (L.beard) { r(14, 9 + y, 10, 3, L.hair); r(15, 9 + y, 8, 1, tint(L.hair, 0.24)); }
         if (L.paint) { r(16, 9 + y, 3, 1, L.paint); r(17, 6 + y, 2, 1, L.paint); }
         r(16, 7 + y, 1, 2, '#17130e'); r(21, 7 + y, 1, 2, '#17130e');   // چشم‌ها
-        r(15, 7 + y, 1, 1, '#f6f1e6'); r(20, 7 + y, 1, 1, '#f6f1e6');
+        r(15, 8 + y, 1, 1, tint(skin, -0.12)); r(22, 8 + y, 1, 1, tint(skin, -0.12));
         r(15, 6 + y, 2, 1, L.hair); r(20, 6 + y, 2, 1, L.hair);         // ابرو
         r(24, 8 + y, 1, 2, skin);                                       // بینی
         if (L.mustache) { r(18, 9 + y, 4, 1, L.hair); r(17, 9 + y, 1, 1, L.hair); r(22, 9 + y, 1, 1, L.hair); }
@@ -244,12 +245,28 @@ const Sprites = (() => {
           r(17, 1 + y, 4, 1, tint(L.hair, 0.3));
         }
         if (L.long) { r(13, 4 + y, 2, 7, L.hair); r(12, 7 + y, 1, 6, tint(L.hair, -0.2)); }
+        if (L.hairBig) {                                           // موی پرپشت و بلند (سبک رامبو)
+          r(13, 0 + y, 9, 2, L.hair);
+          r(11, 2 + y, 15, 2, L.hair);
+          r(10, 1 + y, 3, 2, L.hair); r(23, 1 + y, 3, 2, L.hair);    // تیغه‌های مو
+          r(11, 4 + y, 4, 6, L.hair);
+          r(12, 10 + y, 3, 2, L.hair);
+          r(24, 4 + y, 2, 5, L.hair);
+          r(12, 0 + y, 9, 1, tint(L.hair, 0.3));
+          r(12, 9 + y, 3, 1, tint(L.hair, 0.16));
+        }
       }
       if (L.bandana) {                                           // باندانا + دنباله
         r(14, 4 + y, 10, 2, L.bandana);
         r(14, 4 + y, 10, 1, tint(L.bandana, 0.26));
         r(11, 4 + y, 3, 2, tint(L.bandana, -0.1));
         r(9, 6 + y, 2, 3, tint(L.bandana, -0.26));
+        if (L.hairBig) {                                          // دنباله‌های باندانا که در باد می‌لرزند
+          r(8, 3 + y, 3, 2, L.bandana);
+          r(6, 6 + y, 3, 2, tint(L.bandana, -0.16));
+          r(4, 9 + y, 2, 2, tint(L.bandana, -0.3));
+          r(11, 4 + y, 1, 1, tint(L.bandana, -0.1));
+        }
       }
       if (L.goggles) { r(13, 5 + y, 12, 2, '#1e2018'); r(15, 5 + y, 2, 2, '#c08c22'); r(20, 5 + y, 2, 2, '#c08c22'); }
       if (L.scarf) { r(15, 12 + y, 8, 2, L.scarf); r(12, 14 + y, 5, 2, L.scarf); r(10, 16 + y, 3, 1, tint(L.scarf, -0.26)); }
@@ -276,8 +293,9 @@ const Sprites = (() => {
       };
       const metal = (x, y, w, h, c) => { r(x, y, w, h, c); r(x, y, w, 1, tint(c, 0.4)); r(x, y + h - 1, w, 1, tint(c, -0.4)); };
       switch (kind) {
-        case 'raad': armBase(); metal(6, 9, 7, 4, '#6a4424'); metal(12, 7, 17, 7, '#454852'); metal(29, 8, 9, 3, '#2c2e36'); r(36, 7, 2, 5, '#17181c');
-          r(18, 14, 4, 7, '#25262c'); r(19, 19, 4, 3, '#25262c'); metal(14, 5, 8, 2, '#2c2e36'); for (let i = 0; i < 4; i++) r(23 + i * 2, 9, 1, 3, '#17181c'); hand(14, 12); break;
+        case 'raad': armBase(); metal(6, 9, 7, 4, '#6a4424'); metal(12, 7, 17, 7, '#454852'); metal(29, 8, 12, 3, '#2c2e36'); r(41, 6, 3, 6, '#17181c');
+          r(18, 14, 4, 7, '#25262c'); r(19, 19, 4, 3, '#25262c'); metal(14, 5, 8, 2, '#2c2e36'); r(33, 5, 2, 4, '#17181c'); r(20, 8, 5, 1, '#2c2e36');
+          for (let i = 0; i < 4; i++) r(23 + i * 2, 9, 1, 3, '#17181c'); hand(14, 12); break;
         case 'kooh': armBase(); metal(4, 9, 11, 6, '#7a4c26'); metal(15, 7, 23, 4, '#8a8f98'); metal(15, 11, 23, 3, '#5c616a'); r(37, 7, 2, 7, '#222'); metal(20, 14, 11, 4, '#9a6634'); hand(14, 12); break;
         case 'shoale': armBase(); metal(10, 7, 19, 7, '#8c929c'); metal(29, 6, 6, 9, '#4a4e56'); r(35, 9, 4, 3, '#222'); r(39, 9, 2, 2, '#6ad4ff'); metal(15, 14, 8, 5, '#e0aa22'); r(12, 9, 2, 3, '#c0302a'); hand(13, 12); break;
         case 'tir': metal(1, 1, 40, 10, '#5f8c3c'); metal(0, 0, 5, 12, '#3c5a26'); metal(37, 0, 7, 12, '#3c5a26'); r(43, 2, 3, 8, '#101010');
