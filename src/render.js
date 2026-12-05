@@ -143,13 +143,12 @@ const Render = (() => {
     };
     arrow(-1, 0, s.left); arrow(1, 0, s.right); arrow(0, -1, s.up); arrow(0, 1, s.down);
     const labels = { fire: 'آتش', jump: 'پرش', knife: 'ضربه', special: 'ویژه', ...Input.extra };
-    for (const b of L.buttons) { circle(b.x, b.y, b.r, s[b.id]); text(g, labels[b.id], b.x, b.y, b.r > 20 ? 11 : 9, '#fff'); }
+    for (const b of L.buttons) { circle(b.x, b.y, b.r, on); text(g, labels[b.id], b.x, b.y, b.r > 20 ? 11 : 9, '#fff'); }
   }
 
   // قهرمان کامل (بدن + سلاح) با کف پا در (x, y)
   function hero(g, id, x, y, s) {
     g.save(); g.translate(x, y); g.scale(s, s);
-    if (id === 'asman' || id === 'ahangar') g.imageSmoothingEnabled = true;
     g.drawImage(Sprites.man(id, 'idle0'), -18, -33, 40, 34);
     g.drawImage(Sprites.arm(id), -10, -22, 39, 18);
     g.restore();
@@ -163,7 +162,7 @@ const Render = (() => {
     }
   }
 
-  function rain(g, amount, t, camX) {
+  function rain(g, world, amount, t, camX) {
     if (amount <= 0) return;
     const W = D.viewW, H = D.VIEW_H;
     g.fillStyle = `rgba(20,30,44,${0.34 * amount})`; g.fillRect(0, 0, W, H);
