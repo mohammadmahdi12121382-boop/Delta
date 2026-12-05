@@ -16,12 +16,12 @@ jobs:
           base64 -d .rel/v16.b64 | xz -d > /tmp/v16.patch
           git apply /tmp/v16.patch
       - name: build
-        run: node tools/release.js "v16: اصلاح پاها، دست و کلاه‌خود آیرونمن"
+        run: node tools/release.js "v16"
       - name: commit
         run: |
           rm -rf .rel .github/workflows/release-v16.yml
           git config user.name "Delta"
           git config user.email "delta@users.noreply.github.com"
           git add -A
-          git commit -m "v16: اصلاح پاها، دست و کلاه‌خود آیرونمن"
+          git commit -m "v16"
           git push
