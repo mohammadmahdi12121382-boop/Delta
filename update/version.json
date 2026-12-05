@@ -1,1 +1,7 @@
-{"version":19,"size":171530,"sha256":"2d45ac4bbf750e0ef35e4d203193b6b89e9c58b7626477a971316eb23d4bb56f"}
+{
+  "version": 19,
+  "minApp": 2,
+  "size": 91042,
+  "sha256": "2e0162376955302514aa2391826acc854c60bc80caede02cdfdb76e2ece94770",
+  "notes": "v18 pixel heroes"
+}
