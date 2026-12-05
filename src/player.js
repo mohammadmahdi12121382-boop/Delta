@@ -1,25 +1,17 @@
 'use strict';
 /* قهرمان‌ها: هر کدام سلاح، لگد، مهارت ویژه و ویژگی خودش را دارد.
    recoil = سرعت پرتاب به عقب با هر شلیک، kick = عقب‌رفتن تصویر سلاح */
-/* هر کاراکتر، کاراکتر واقعی خودش در Broforce است: همان سلاح و همان مهارت ویژه.
-   w = نوع شلیک، special = بمب/مهارت ویژه */
 const HEROES = {
-  raad:   { name: 'رامبور',   gun: 'مسلسل M60',        w: 'mg',      trait: 'آتش بی‌امان',      sp: 'نارنجک',        rate: 0.09, special: 'grenade',  ammo: 3, speed: 156, recoil: 26,  kick: 3, shake: 1.2 },
-  kooh:   { name: 'بروماندو', gun: 'راکت‌انداز',       w: 'rocket',  trait: 'ضربهٔ سنگین',      sp: 'نارنجک',        rate: 0.9,  special: 'grenade',  ammo: 2, speed: 132, recoil: 230, kick: 9, shake: 4 },
-  shoale: { name: 'برو مکس',  gun: 'ساچمه‌ای',         w: 'shotgun', trait: 'شلیک پهن',        sp: 'کوکتل مولوتوف', rate: 0.55, special: 'firebomb', ammo: 3, speed: 148, recoil: 170, kick: 7, shake: 4 },
-  tir:    { name: 'برو هارد', gun: 'کلت',              w: 'pistol',  trait: 'سریع و سبک',      sp: 'نارنجک',        rate: 0.16, special: 'grenade',  ammo: 4, speed: 154, recoil: 12,  kick: 2, shake: 0.8 },
-  sayeh:  { name: 'اسنیک براسکین', gun: 'کلت بی‌صدا',  w: 'pistol',  trait: 'بی‌صدا',          sp: 'موشک هدایت‌شو', rate: 0.22, special: 'missile',  ammo: 2, speed: 168, recoil: 10,  kick: 2, shake: 0.5 },
-  oghab:  { name: 'سرهنگ برادوک', gun: 'تفنگ تهاجمی', w: 'rifle',   trait: 'دقت بالا',        sp: 'نارنجک',        rate: 0.3,  special: 'grenade',  ammo: 3, speed: 140, recoil: 40,  kick: 4, shake: 1.6 },
-  nila:   { name: 'الن ریپ‌برو', gun: 'شعله‌افکن',     w: 'flame',   trait: 'آتش‌زا',          sp: 'نارنجک',        rate: 0.04, special: 'grenade',  ammo: 3, speed: 150, recoil: 5,   kick: 1, shake: 0.4 },
-  poolad: { name: 'بروبوکاپ', gun: 'کلت خودکار',       w: 'burst',   trait: 'زره‌پوش',         sp: 'نارنجک',        rate: 0.12, special: 'grenade',  ammo: 3, speed: 138, recoil: 20,  kick: 3, shake: 1 },
-  meh:    { name: 'د برود',   gun: 'دو کلت',           w: 'dual',    trait: 'کند کردن زمان',   sp: 'کند کردن زمان', rate: 0.09, special: 'slow',     ammo: 2, speed: 164, recoil: 8,   kick: 3, shake: 0.8 },
-  azar:   { name: 'برودیتور', gun: 'مینی‌گان',         w: 'minigun', trait: 'گلولهٔ پیوسته',   sp: 'نارنجک',        rate: 0.05, special: 'grenade',  ammo: 3, speed: 128, recoil: 8,   kick: 2, shake: 1 },
-  hunter: { name: 'برولندر',  gun: 'شمشیر',            w: 'sword',   trait: 'ضربهٔ برنده',     sp: 'صاعقه',         rate: 0.3,  special: 'shock',    ammo: 3, speed: 162, recoil: 0,   kick: 0, shake: 0.6 },
-  ahangar:{ name: 'بروشت',    gun: 'ساطور',            w: 'machete', trait: 'ضربهٔ تیغه',      sp: 'نارنجک',        rate: 0.26, special: 'grenade',  ammo: 3, speed: 158, recoil: 0,   kick: 1, shake: 0.8 },
-  jasem:  { name: 'بی‌ای بروراکوس', gun: 'ساچمه‌ای',  w: 'shotgun', trait: 'قدرت بدنی',       sp: 'دینامیت',       rate: 0.6,  special: 'dynamite', ammo: 3, speed: 130, recoil: 180, kick: 7, shake: 4 },
-  ismail: { name: 'د بروفشنال', gun: 'تک‌تیرانداز',   w: 'sniper',  trait: 'تیر نفوذی',       sp: 'نارنجک',        rate: 0.75, special: 'grenade',  ammo: 3, speed: 146, recoil: 60,  kick: 8, shake: 3 },
-  giso:   { name: 'دابل برو سِوِن', gun: 'کلت با صداگیر', w: 'pistol', trait: 'دقیق',         sp: 'موشک هدایت‌شو', rate: 0.2,  special: 'missile',  ammo: 2, speed: 160, recoil: 12,  kick: 2, shake: 0.6 },
-  asman:  { name: 'برونان',   gun: 'شمشیر دو دست',     w: 'sword',   trait: 'ضربهٔ وحشی',      sp: 'موج ضربه',      rate: 0.34, special: 'shock',    ammo: 3, speed: 150, recoil: 0,   kick: 0, shake: 0.6 },
+  raad:   { name: 'رعد',   gun: 'مسلسل',       trait: 'تیرانداز سریع',     sp: 'نارنجک',      rate: 0.1,  special: 'grenade',   ammo: 3, speed: 156, recoil: 26,  kick: 3, shake: 1.2 },
+  kooh:   { name: 'کوه',   gun: 'ساچمه‌ای',     trait: 'مشت سنگ‌شکن',       sp: 'دینامیت',     rate: 0.55, special: 'dynamite',  ammo: 3, speed: 128, recoil: 170, kick: 7, shake: 4 },
+  shoale: { name: 'شعله',  gun: 'شعله‌افکن',    trait: 'پرواز با جت‌پک',     sp: 'بمب آتش‌زا',  rate: 0.04, special: 'firebomb',  ammo: 3, speed: 144, recoil: 5,   kick: 1, shake: 0.4 },
+  tir:    { name: 'تیر',   gun: 'بازوکا',       trait: 'لگد شدید',          sp: 'حملهٔ هوایی', rate: 0.8,  special: 'airstrike', ammo: 2, speed: 132, recoil: 230, kick: 9, shake: 4 },
+  sayeh:  { name: 'تیغه',  gun: 'شمشیر',        trait: 'پرش دوتایی',        sp: 'یورش',        rate: 0.24, special: 'dash',      ammo: 4, speed: 168, recoil: 0,   kick: 0, shake: 0.5 },
+  oghab:  { name: 'عقاب',  gun: 'تک‌تیر',       trait: 'تیر نفوذی',         sp: 'نارنجک',      rate: 0.75, special: 'grenade',   ammo: 3, speed: 138, recoil: 140, kick: 8, shake: 3 },
+  nila:   { name: 'نیلا',  gun: 'دو تپانچه',    trait: 'شلیک پشت‌سرهم',     sp: 'کند کردن زمان', rate: 0.08, special: 'slow',    ammo: 2, speed: 162, recoil: 8,   kick: 3, shake: 0.8 },
+  poolad: { name: 'پولاد', gun: 'گوی انرژی',    trait: 'گوی کمانه‌کننده',    sp: 'سپر انرژی',   rate: 0.4,  special: 'shield',    ammo: 2, speed: 130, recoil: 70,  kick: 5, shake: 2 },
+  meh:    { name: 'مه',    gun: 'خنجر پرتابی',  trait: 'بی‌صدا',             sp: 'نامرئی شدن',  rate: 0.2,  special: 'cloak',     ammo: 2, speed: 164, recoil: 0,   kick: 2, shake: 0 },
+  azar:   { name: 'آذرخش', gun: 'تفنگ صاعقه',   trait: 'برق زنجیره‌ای',      sp: 'موج ضربه',    rate: 0.35, special: 'shock',     ammo: 3, speed: 148, recoil: 30,  kick: 4, shake: 2 },
 };
 
 const game_spearOut = () => !!(window.__game && window.__game.spear);
@@ -70,7 +62,7 @@ class Player extends Body {
     for (const k in this.cd) this.cd[k] -= dt;
     if (this.swing && (this.swing.t -= dt) <= 0) this.swing = null;
     if (H.energy) this.energy = Math.min(100, this.energy + (this.flying > 0 ? 0 : this.onGround ? 18 : 7) * dt);
-    const kit = H.kit ? KITS[this.hero] : null;
+    const kit = KITS[this.hero];
     this.push *= Math.max(0, 1 - dt * 9);
     const move = (I.right ? 1 : 0) - (I.left ? 1 : 0);
     if (move) this.dir = move;
@@ -105,8 +97,19 @@ class Player extends Body {
         if (Math.random() < 0.15) game.dust(this.cx + this.wall * 6, this.y + this.h, 1);
       } else if (this.buffer > 0 && this.coyote > 0) {
         this.vy = -432; this.coyote = 0; this.buffer = 0; this.jumps = 1; Sound.play('jump'); game.dust(this.cx, this.y + this.h, 5);
+      } else if (P.jump && this.hero === 'sayeh' && this.jumps < 2) {
+        this.vy = -385; this.jumps = 2; this.flip = 0.35; this.buffer = 0; Sound.play('jump'); game.dust(this.cx, this.y + this.h, 5);
       }
       if (!I.jump && this.vy < -165 && !this.wall) this.vy = -165;
+      if (this.hero === 'shoale') {
+        if (this.onGround) this.fuel = Math.min(1.6, this.fuel + dt * 3);
+        else if (I.jump && this.vy > -160 && !this.wall) {
+          if (this.fuel > 0) { this.fuel -= dt; this.vy = Math.max(-165, this.vy - 2600 * dt); }
+          else this.vy = Math.min(this.vy, 70);                 // سوخت تمام شد: آرام پایین می‌آید
+          for (let i = 0; i < 2; i++) game.particle(this.cx - this.dir * 7, this.y + 17, rand(-18, 18), rand(90, 190), pick(['#fff0a0', '#ffb020', '#ff6a14']), 0.2, 3, 0);
+          if (Math.random() < 0.15) Sound.play('flame');
+        }
+      }
     }
     if (kit && kit.move) kit.move(this, game, dt);
     if (this.dashT > 0) {
@@ -141,35 +144,30 @@ class Player extends Body {
     const add = b => game.bullets.push(b);
     const sx = game.world.solidAt(x, y) ? this.cx + d * 4 : x;
     const flash = (len, size) => { if (!game.world.solidAt(this.cx + d * 8, y)) game.muzzle(this.cx + d * len, y, d, size); };
-    switch (H.w) {
-      case 'rocket':                                  // راکت‌انداز
-        add(new Bullet(sx, y - 4, d * 360, 0, { kind: 'rocket', life: 1.4 })); flash(30, 12);
-        for (let i = 0; i < 14; i++) game.particle(this.cx - d * 16, y - 4, -d * rand(60, 190), rand(-35, 35), pick(['#ffd24a', '#ff7a1e', '#bbb', '#888']), rand(0.15, 0.4), rand(2, 5), 0);
-        Sound.play('rocket'); break;
-      case 'shotgun':                                 // ساچمه‌ای
-        for (let i = -3; i <= 3; i++) add(new Bullet(sx, y, d * rand(420, 560), i * 52, { life: 0.23, dig: 1.5 }));
-        flash(27, 13); game.shell(this.cx, y - 2, d); game.smoke(this.cx + d * 24, y, 6); Sound.play('shotgun'); break;
-      case 'flame':                                   // شعله‌افکن
-        add(new Bullet(sx, y, d * rand(200, 270), rand(-38, 38), { kind: 'flame', life: 0.45 })); Sound.play('flame'); break;
-      case 'sword':                                   // شمشیر
-        this.slashT = 0.18; this.slash(game, 4); Sound.play('knife'); break;
-      case 'machete':                                 // ساطور
-        this.slashT = 0.18; this.slash(game, 3.5); Sound.play('knife'); break;
-      case 'sniper':                                  // تک‌تیرانداز
-        add(new Bullet(sx, y, d * 900, 0, { dmg: 5, dig: 4, pierce: 3, life: 0.9 })); flash(32, 9); game.shell(this.cx, y - 2, d); Sound.play('shotgun'); break;
-      case 'dual':                                    // دو کلت
-        this.side ^= 1;
-        add(new Bullet(sx, y - 1 + this.side * 4, d * 600, rand(-14, 14), { dmg: 2 })); flash(22, 6); game.shell(this.cx + d * 4, y - 2, d); Sound.play('shoot'); break;
-      case 'minigun':                                 // مینی‌گان
-        add(new Bullet(sx, y + rand(-2, 2), d * 640, rand(-42, 42))); flash(26, 7); game.shell(this.cx + d * 6, y - 2, d); Sound.play('shoot'); break;
-      case 'burst':                                   // کلت خودکار
-        add(new Bullet(sx, y, d * 620, rand(-8, 8), { dmg: 2 })); flash(24, 7); game.shell(this.cx + d * 4, y - 2, d); Sound.play('shoot'); break;
-      case 'rifle':                                   // تفنگ تهاجمی
-        add(new Bullet(sx, y, d * 720, rand(-6, 6), { dmg: 2, dig: 1.2, pierce: 1, life: 0.7 })); flash(28, 8); game.shell(this.cx, y - 2, d); Sound.play('shoot'); break;
-      case 'pistol':                                  // کلت
-        add(new Bullet(sx, y, d * 700, 0, { dmg: 2, life: 0.7 })); flash(20, 6); game.shell(this.cx + d * 4, y - 2, d); Sound.play('shoot'); break;
-      default:                                        // مسلسل
-        add(new Bullet(sx, y + rand(-1.5, 1.5), d * 580, rand(-20, 20))); flash(27, 7); game.shell(this.cx + d * 6, y - 2, d); Sound.play('shoot');
+    if (this.hero === 'raad') {
+      add(new Bullet(sx, y + rand(-1.5, 1.5), d * 580, rand(-20, 20))); flash(27, 7); game.shell(this.cx + d * 6, y - 2, d); Sound.play('shoot');
+    } else if (this.hero === 'kooh') {
+      for (let i = -3; i <= 3; i++) add(new Bullet(sx, y, d * rand(420, 560), i * 52, { life: 0.23, dig: 1.5 }));
+      flash(27, 13); game.shell(this.cx, y - 2, d); game.smoke(this.cx + d * 24, y, 6); Sound.play('shotgun');
+    } else if (this.hero === 'shoale') {
+      add(new Bullet(sx, y, d * rand(200, 270), rand(-38, 38), { kind: 'flame', life: 0.45 })); Sound.play('flame');
+    } else if (this.hero === 'tir') {
+      add(new Bullet(sx, y - 4, d * 360, 0, { kind: 'rocket', life: 1.4 })); flash(30, 12);
+      for (let i = 0; i < 14; i++) game.particle(this.cx - d * 16, y - 4, -d * rand(60, 190), rand(-35, 35), pick(['#ffd24a', '#ff7a1e', '#bbb', '#888']), rand(0.15, 0.4), rand(2, 5), 0);
+      Sound.play('rocket');
+    } else if (this.hero === 'sayeh') {
+      this.slashT = 0.18; this.slash(game, 3); Sound.play('knife');
+    } else if (this.hero === 'nila') {
+      this.side ^= 1;
+      add(new Bullet(sx, y - 1 + this.side * 4, d * 600, rand(-14, 14))); flash(22, 6); game.shell(this.cx + d * 4, y - 2, d); Sound.play('shoot');
+    } else if (this.hero === 'poolad') {
+      add(new Bullet(sx, y, d * 320, 15, { kind: 'plasma', life: 1.6, dmg: 4, dig: 2, bounces: 3 })); flash(26, 9); Sound.play('rocket');
+    } else if (this.hero === 'meh') {
+      add(new Bullet(sx, y, d * 430, -20, { kind: 'knife', life: 0.9, dmg: 3, dig: 0 })); this.cloakT = 0; Sound.play('knife');
+    } else if (this.hero === 'azar') {
+      game.lightning(this.cx + d * 14, y, d); Sound.play('shotgun');
+    } else {
+      add(new Bullet(sx, y, d * 800, 0, { dmg: 6, dig: 3, pierce: 4, life: 0.8 })); flash(32, 10); game.shell(this.cx, y - 2, d); Sound.play('shotgun');
     }
   }
   // ضربهٔ شمشیر: دشمن، اشیا، گلولهٔ دشمن و زمین
@@ -185,12 +183,6 @@ class Player extends Body {
   useSpecial(game, H) {
     if (this.ammo <= 0) return;
     this.ammo--;
-    if (H.special === 'missile') {                    // موشک هدایت‌شو
-      const t = Act.targets(game, this, 340, 1)[0];
-      game.bullets.push(new Bullet(this.cx + this.dir * 12, this.cy - 3, this.dir * 260, -70, { kind: 'rocket', homing: t || null, life: 2.4, dmg: 10 }));
-      Sound.play('rocket');
-      return;
-    }
     if (H.special === 'airstrike') game.airstrike(this.cx + this.dir * 90);
     else if (H.special === 'slow') { game.slowT = 4; Sound.play('hiss'); game.say('زمان کند شد', 1.2); }
     else if (H.special === 'shield') { this.shieldT = 4.5; Sound.play('flag'); }
