@@ -100,7 +100,7 @@ const Render = (() => {
     const p = game.player, W = D.viewW, H = D.VIEW_H;
     g.fillStyle = 'rgba(0,0,0,.65)'; g.fillRect(4, 4, 112, 26);
     g.fillStyle = '#2f8fe0'; g.fillRect(4, 4, 112, 1); g.fillRect(4, 29, 112, 1);
-    g.drawImage(Sprites.man(p.hero, 'idle0'), 9, 0, 21, 17, 5, 6, 24, 20);
+    Sprites.icon(g, p.hero, 5, 6, 24, 20);
     for (let i = 0; i < p.ammo; i++) { g.fillStyle = '#e9edf2'; g.fillRect(31 + i * 6, 8, 3, 8); g.fillStyle = '#f2b63a'; g.fillRect(31 + i * 6, 8, 3, 2); }
     text(g, `جان ${game.lives}`, 112, 23, 9, '#fff', 'right');
     const H_ = HEROES[p.hero];
@@ -149,7 +149,8 @@ const Render = (() => {
   // قهرمان کامل (بدن + سلاح) با کف پا در (x, y)
   function hero(g, id, x, y, s) {
     g.save(); g.translate(x, y); g.scale(s, s);
-    g.drawImage(Sprites.man(id, 'idle0'), -18, -33);
+    if (id === 'asman' || id === 'ahangar') g.imageSmoothingEnabled = true;
+    g.drawImage(Sprites.man(id, 'idle0'), -18, -33, 40, 34);
     g.drawImage(Sprites.arm(id), -10, -22, 39, 18);
     g.restore();
   }

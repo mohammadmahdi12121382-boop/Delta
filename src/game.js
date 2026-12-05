@@ -130,7 +130,7 @@ class Game {
     }
   }
   gore(x, y, dir) { this.blood(x, y, dir, 16); this.debris(x, y, ['#c01818', '#6a4a30', '#3a3526'], 7); }
-  muzzle(x, y, dir = 1, size = 7) { this.particles.push({ muzzle: true, x, y, dir, size, life: 0.05, max: 0.05 }); }
+  muzzle(x, y, dir = 1, size = 7, col) { this.particles.push({ muzzle: true, x, y, dir, size, col, life: 0.06, max: 0.06 }); }
   shell(x, y, dir) { this.particle(x, y, -dir * rand(30, 80), rand(-170, -90), '#e8b83a', 0.9, 2, 600); }
   dust(x, y, n) { for (let i = 0; i < n; i++) this.particle(x + rand(-6, 6), y - 1, rand(-45, 45), rand(-30, -4), '#b8a888', rand(0.15, 0.4), rand(2, 4), 40); }
   smoke(x, y, n) { for (let i = 0; i < n; i++) this.particle(x, y, rand(-30, 30), rand(-35, 5), '#bdbab2', rand(0.2, 0.5), rand(3, 6), 40); }
@@ -402,9 +402,9 @@ class Game {
     for (const q of this.particles) {
       if (q.muzzle) {
         const z = q.size, d = q.dir;
-        g.fillStyle = '#ff9a1e'; g.fillRect(q.x - z / 2, q.y - z / 2, z, z);
+        g.fillStyle = q.col || '#ff9a1e'; g.fillRect(q.x - z / 2, q.y - z / 2, z, z);
         g.fillRect(d > 0 ? q.x : q.x - z * 2, q.y - 1, z * 2, 3); g.fillRect(q.x - 1, q.y - z, 2, z * 2);
-        g.fillStyle = '#fff6c0'; g.fillRect(q.x - z / 4, q.y - z / 4, z / 2 + 1, z / 2 + 1);
+        g.fillStyle = q.col ? '#eafdff' : '#fff6c0'; g.fillRect(q.x - z / 4, q.y - z / 4, z / 2 + 1, z / 2 + 1);
         continue;
       }
       if (q.ring) {

@@ -223,6 +223,7 @@ class Player extends Body {
     }
     const pose = poseOf(this, this.anim, this.climbing, this.wall, this.landT);
     g.save();
+    if (this.hero === 'asman' || this.hero === 'ahangar') g.imageSmoothingEnabled = true;
     if (this.cloakT > 0) g.globalAlpha = 0.3;
     g.translate(Math.round(this.cx), Math.round(this.y + this.h));
     g.scale(dir, 1);
@@ -233,7 +234,7 @@ class Player extends Body {
     else if (this.landT > 0) g.scale(1.12, 0.9);
     // لگد: تنه کمی به عقب خم می‌شود
     if (this.kick > 2) { g.translate(-this.kick * 0.35, 0); g.rotate(-this.kick * 0.016); }
-    g.drawImage(Sprites.man(this.hero, pose), -18, -33);
+    g.drawImage(Sprites.man(this.hero, pose), -18, -33, 40, 34);
 
     const bob = pose === 'land' ? 3 : (pose === 'run1' || pose === 'run3' || pose === 'idle1') ? 1 : 0;
     g.translate(-3, -15 + bob);                    // شانه
@@ -246,19 +247,19 @@ class Player extends Body {
         g.beginPath(); g.arc(2, 0, 17, -1.3, a + 0.2); g.stroke();
       }
       g.rotate(a);
-      g.drawImage(Sprites.arm('hostage'), -8, -8);
-      if (!this.throwing) { g.rotate(-0.1); g.drawImage(Sprites.knife(), 0, 5); }
+      g.drawImage(Sprites.arm('hostage'), -8, -8, 48, 22);
+      if (!this.throwing) { g.rotate(-0.1); g.drawImage(Sprites.knife(), 0, 5, 14, 7); }
     } else if (this.slashT > 0) {
       const a = -2 + 3 * (1 - Math.max(0, this.slashT) / 0.18);
       g.strokeStyle = 'rgba(160,255,240,.85)'; g.lineWidth = 4;
       g.beginPath(); g.arc(2, 0, 26, -1.8, Math.min(a, 1.1)); g.stroke();
       g.rotate(Math.min(a, 1));
-      g.drawImage(Sprites.arm(this.hero), -8, -11);
+      g.drawImage(Sprites.arm(this.hero), -8, -11, 48, 22);
     } else {
       const climbRaise = this.climbing ? -1.2 + ((this.anim | 0) % 2) * 0.4 : 0;
-      g.rotate(climbRaise - this.kick * 0.03 + (this.hero === 'asman' ? 0.8 : 0));   // هوملندر مشتش رو پایین نگه می‌داره تا عقاب سینه دیده بشه
+      g.rotate(climbRaise - this.kick * 0.03);
       const empty = this.climbing || (this.hero === 'hunter' && game_spearOut());
-      g.drawImage(Sprites.arm(empty ? 'hostage' : this.hero), -8 - this.kick, -8);
+      g.drawImage(Sprites.arm(empty ? 'hostage' : this.hero), -8 - this.kick, -8, 48, 22);
     }
     g.restore();
     if (this.swing) {                                  // رد ضربه

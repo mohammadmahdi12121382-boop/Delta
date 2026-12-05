@@ -17,7 +17,7 @@ html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#
 'use strict';
 /* هسته: ثابت‌ها و توابع کمکی مشترک */
 const D = {
-  VERSION: 14,           // با هر انتشار آپدیت یک واحد زیاد شود
+  VERSION: 15,           // با هر انتشار آپدیت یک واحد زیاد شود
   TILE: 16,
   VIEW_H: 240,          // ارتفاع منطقی صفحه به پیکسل
   viewW: 427,           // با نسبت صفحهٔ گوشی تنظیم می‌شود
@@ -212,27 +212,32 @@ const Input = (() => {
 /* همهٔ گرافیک‌ها پیکسل‌به‌پیکسل در کد ساخته می‌شوند (طراحی اختصاصی دلتا) */
 const Sprites = (() => {
   const cache = new Map();
-  function make(w, h, draw) {
+  function make(w, h, draw, res = 1) {
     const c = document.createElement('canvas');
-    c.width = w; c.height = h;
+    c.width = Math.round(w * res); c.height = Math.round(h * res);
+    c._w = w; c._h = h;
     const g = c.getContext('2d');
+    g.imageSmoothingEnabled = true;
+    g.scale(res, res);
     const r = (x, y, rw, rh, col) => { g.fillStyle = col; g.fillRect(x, y, rw, rh); };
     draw(r, g);
     return c;
   }
   // خط دور تیره تا آدم‌ها از پس‌زمینه جدا شوند
   function outline(src) {
-    const sil = make(src.width, src.height, (r, g) => {
-      g.drawImage(src, 0, 0); g.globalCompositeOperation = 'source-in'; r(0, 0, src.width, src.height, '#120c0a');
-    });
-    return make(src.width, src.height, (r, g) => {
-      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) g.drawImage(sil, dx, dy);
-      g.drawImage(src, 0, 0);
-    });
+    const w = src._w, h = src._h, k = src.width / w;
+    const sil = make(w, h, (r, g) => {
+      g.drawImage(src, 0, 0, w, h); g.globalCompositeOperation = 'source-in'; r(0, 0, w, h, '#120c0a');
+    }, k);
+    return make(w, h, (r, g) => {
+      const o = 1;
+      for (const [dx, dy] of [[o, 0], [-o, 0], [0, o], [0, -o], [o * 0.7, o * 0.7], [-o * 0.7, o * 0.7], [o * 0.7, -o * 0.7], [-o * 0.7, -o * 0.7]]) g.drawImage(sil, dx, dy, w, h);
+      g.drawImage(src, 0, 0, w, h);
+    }, k);
   }
-  function get(key, w, h, draw, lined) {
+  function get(key, w, h, draw, lined, res = 1) {
     let s = cache.get(key);
-    if (!s) { s = make(w, h, draw); if (lined) s = outline(s); cache.set(key, s); }
+    if (!s) { s = make(w, h, draw, res); if (lined) s = outline(s); cache.set(key, s); }
     return s;
   }
 
@@ -275,6 +280,7 @@ const Sprites = (() => {
 
   // بدن رو به راست، بوم ۴۰×۳۴؛ کف پا پایین بوم و وسط بدن x=18
   function man(kind, pose) {
+    if (kind === 'asman' || kind === 'ahangar') return hdMan(kind, pose);
     return get(`man:${kind}:${pose}`, 40, 34, r => {
       const L = LOOKS[kind], wd = L.wide || 0;
       const [bx, bl, fx, fl] = POSES[pose];
@@ -423,6 +429,7 @@ const Sprites = (() => {
 
   // دست جلو و سلاح (درشت و کلفت)؛ نقطهٔ شانه (۸،۸) است
   function arm(kind) {
+    if (kind === 'asman' || kind === 'ahangar') return hdArm(kind);
     return get('arm:' + kind, 48, 22, r => {
       const L = LOOKS[kind];
       const hand = (x, y) => { r(x, y, 5, 5, L.skin); r(x, y, 5, 1, tint(L.skin, 0.25)); r(x, y + 4, 5, 1, L.shade); r(x + 2, y + 1, 1, 3, L.shade); };
@@ -473,6 +480,229 @@ const Sprites = (() => {
         default: r(5, 6, 6, 6, L.vest); r(6, 11, 6, 9, L.skin); r(6, 11, 2, 9, tint(L.skin, 0.2)); r(6, 19, 7, 3, L.shade);   // دست خالی
       }
     }, true);
+  }
+
+  /* ─────────── قهرمان‌های HD ───────────
+     همان بوم منطقی ۴۰×۳۴ ولی با رزولوشن سه‌برابر و خطوط نرم؛
+     بدن با مسیر و منحنی کشیده می‌شود تا نسبت‌ها و برجستگی‌های واقعی داشته باشد. */
+  const cv = (g, pts, close) => {
+    g.beginPath(); g.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length; i++) g.lineTo(pts[i][0], pts[i][1]);
+    if (close !== false) g.closePath();
+  };
+  const poly = (g, pts, col) => { g.fillStyle = col; cv(g, pts); g.fill(); };
+  const limb = (g, pts, w, col) => { g.strokeStyle = col; g.lineWidth = w; g.lineCap = 'round'; g.lineJoin = 'round'; cv(g, pts, false); g.stroke(); };
+  const oval = (g, x, y, rx, ry, col, rot) => { g.fillStyle = col; g.beginPath(); g.ellipse(x, y, rx, ry, rot || 0, 0, 6.2832); g.fill(); };
+
+  const HD = {
+    asman: { suit: '#2a4ec4', suitD: '#1a307c', suitL: '#4f74e8', cape: '#c3232a', capeD: '#84141a', gold: '#e8b020', goldL: '#ffd860', goldD: '#a87810',
+             skin: '#e8b48c', skinD: '#c48c62', skinDD: '#9a6644', hair: '#e6c76a', hairL: '#f8e7a6', hairD: '#b68f34', boot: '#b81f26', glove: '#c3232a' },
+    ahangar: { red: '#c8281e', redL: '#f0563e', redD: '#87130f', gold: '#e8b020', goldL: '#ffd860', goldD: '#a87810', eye: '#bff6ff', arc: '#8fe8ff', dark: '#2a1008' },
+  };
+
+  function hdMan(kind, pose) {
+    const C = HD[kind], hero = kind === 'asman';
+    const [bx, bl, fx, fl] = POSES[pose];
+    return get('hd:' + kind + ':' + pose, 40, 34, (r, g) => {
+      g.save();
+
+      /* --- پاها: ران و ساق با زانو، بعد پوتین --- */
+      const leg = (hipX, footX, lift, back) => {
+        const kneeX = (hipX + footX) / 2 + (back ? -0.35 : 0.55), kneeY = 27.0 - lift * 0.8, ankleY = 32.2 - lift;
+        const base = hero ? (back ? C.suitD : C.suit) : (back ? C.redD : C.red);
+        limb(g, [[hipX, 21.6], [kneeX, kneeY]], 4.4, base);
+        limb(g, [[kneeX, kneeY], [footX, ankleY]], 3.3, base);
+        if (!back) limb(g, [[hipX + 0.4, 22.2], [kneeX + 0.5, kneeY - 0.5]], 1.0, hero ? C.suitL : C.redL);
+        if (!hero) { oval(g, kneeX, kneeY - 0.1, 1.25, 1.05, C.gold); oval(g, kneeX, kneeY - 0.45, 0.9, 0.5, C.goldL); }
+        const top = 29.2 - lift, bot = 33.5, bc = hero ? C.boot : C.red;
+        poly(g, [[footX - 2.2, top], [footX + 1.1, top], [footX + 1.2, bot - 1.1], [footX + 3.0, bot - 0.75], [footX + 3.35, bot], [footX - 2.25, bot]], bc);
+        poly(g, [[footX - 2.25, bot - 0.65], [footX + 3.35, bot - 0.65], [footX + 3.35, bot], [footX - 2.25, bot]], hero ? '#3a1013' : '#3a100c');
+        oval(g, footX - 0.4, top + 1.7, 0.65, 1.5, hero ? '#e0503a' : C.redL);
+        g.fillStyle = C.gold; g.fillRect(footX - 2.2, top, 3.3, 0.75);
+        if (!hero) oval(g, footX + 2.1, bot - 1.5, 0.95, 0.85, C.gold);
+      };
+      leg(16.7, bx + 1.0, bl, true);
+      leg(19.4, fx, fl, false);
+
+      /* --- شنل هوملندر: پرچم با نوار سفید و میدان آبی و ستاره --- */
+      if (hero) {
+        const cape = [[14.5, 11.0], [13.0, 11.3], [10.6, 13.8], [8.6, 18.2], [7.0, 23.4], [6.6, 29.8], [8.1, 30.4], [9.6, 26.2], [10.5, 21.6], [11.9, 16.4], [13.6, 12.6]];
+        poly(g, cape, C.cape);
+        g.save(); cv(g, cape); g.clip();
+        g.fillStyle = '#efe6d4';
+        for (let i = 0; i < 4; i++) g.fillRect(5.6, 19.6 + i * 2.7, 9.4, 0.75);
+        g.fillStyle = '#1b3a94'; g.fillRect(5.6, 11.2, 5.0, 4.6);
+        g.fillStyle = '#efe6d4';
+        for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) g.fillRect(6.4 + i * 1.6, 12.0 + j * 1.7, 0.55, 0.55);
+        g.fillStyle = 'rgba(0,0,0,.24)'; g.fillRect(12.6, 10.6, 3.2, 20);
+        g.fillStyle = 'rgba(0,0,0,.14)'; g.fillRect(8.8, 18.0, 1.0, 12);
+        g.fillStyle = 'rgba(255,255,255,.13)'; g.fillRect(6.0, 24.4, 5.4, 1.0);
+        g.restore();
+        g.strokeStyle = 'rgba(40,8,10,.55)'; g.lineWidth = 0.7; cv(g, cape); g.stroke();
+      }
+
+      /* --- بازوی عقب --- */
+      limb(g, [[15.0, 13.2], [13.8, 17.4], [14.6, 20.4]], hero ? C.suitD : C.redD, 3.0);
+      if (!hero) oval(g, 14.8, 20.8, 1.7, 1.55, C.redD);
+
+      /* --- تنه --- */
+      const torso = [[13.1, 12.3], [18.1, 11.2], [23.1, 12.4], [23.6, 16.2], [22.2, 20.6], [18.1, 21.8], [13.9, 20.6], [12.7, 16.2]];
+      poly(g, torso, hero ? C.suit : C.red);
+      g.save(); cv(g, torso); g.clip();
+      g.fillStyle = hero ? 'rgba(10,20,70,.28)' : 'rgba(70,4,4,.35)'; g.fillRect(11.5, 11.0, 3.4, 11.5);
+      g.fillStyle = 'rgba(255,255,255,.14)'; g.fillRect(20.0, 12.2, 3.4, 4.6);
+      if (hero) {
+        /* میان‌تنهٔ سرخ با ستاره‌های ریز و کمربند طلایی */
+        g.fillStyle = C.cape; g.fillRect(12.0, 19.0, 12.0, 2.4);
+        g.fillStyle = '#dcdcdc';
+        for (let i = 0; i < 4; i++) g.fillRect(13.0 + i * 2.6, 19.6, 0.6, 0.6);
+        g.fillStyle = C.gold; g.fillRect(12.0, 20.7, 12.0, 1.15);
+        g.fillStyle = C.goldL; g.fillRect(16.6, 20.7, 3.4, 1.15);
+        g.fillStyle = C.capeD; g.fillRect(17.6, 20.95, 1.4, 0.65);
+      } else {
+        /* صفحات زره: طلای پهلوانی، خطوط شکم، سینهٔ برجسته */
+        g.fillStyle = C.gold; g.fillRect(16.0, 11.4, 0.9, 5.4);
+        g.fillStyle = 'rgba(255,255,255,.10)'; g.fillRect(19.4, 12.0, 4.0, 3.0);
+        g.fillStyle = 'rgba(90,6,6,.55)'; g.fillRect(14.0, 17.2, 8.4, 0.55); g.fillRect(14.2, 18.6, 8.0, 0.5);
+        g.fillStyle = C.gold; g.fillRect(12.6, 20.0, 11.0, 1.5);
+        g.fillStyle = C.goldL; g.fillRect(13.0, 20.0, 10.2, 0.45);
+      }
+      g.restore();
+      g.strokeStyle = hero ? 'rgba(8,14,40,.35)' : 'rgba(60,4,4,.45)'; g.lineWidth = 0.5; cv(g, torso); g.stroke();
+      /* یقه */
+      poly(g, [[16.2, 11.5], [18.2, 11.0], [20.3, 11.6], [18.2, 12.5]], hero ? C.suitD : C.goldD);
+
+      if (hero) {
+        /* عقاب طلایی روی سینه */
+        poly(g, [[14.1, 14.9], [16.4, 13.7], [18.1, 14.5], [19.8, 13.7], [22.1, 14.9], [19.7, 16.1], [18.1, 15.5], [16.5, 16.1]], C.gold);
+        poly(g, [[14.6, 14.8], [16.5, 14.0], [18.1, 14.7], [19.7, 14.0], [21.6, 14.8], [19.4, 15.5], [18.1, 15.1], [16.8, 15.5]], C.goldL);
+        oval(g, 18.1, 13.9, 0.56, 0.5, C.goldL);
+        poly(g, [[17.5, 15.9], [18.7, 15.9], [18.4, 17.0], [17.9, 17.0]], C.goldD);
+        g.strokeStyle = 'rgba(90,60,6,.5)'; g.lineWidth = 0.3; poly(g, [[14.1, 14.9], [16.4, 13.7], [18.1, 14.5], [19.8, 13.7], [22.1, 14.9], [19.7, 16.1], [18.1, 15.5], [16.5, 16.1]]); g.stroke();
+      } else {
+        /* واکنش‌گر قوس */
+        oval(g, 18.1, 15.2, 3.0, 2.7, 'rgba(120,225,255,.20)');
+        oval(g, 18.1, 15.2, 2.1, 1.95, '#463716');
+        oval(g, 18.1, 15.2, 1.75, 1.6, C.goldD);
+        oval(g, 18.1, 15.2, 1.35, 1.25, '#e8fdff');
+        oval(g, 18.1, 15.2, 0.9, 0.82, C.arc);
+        oval(g, 18.1, 15.2, 0.42, 0.4, '#ffffff');
+      }
+
+      /* --- گردن و سر --- */
+      poly(g, [[16.8, 9.0], [19.5, 9.1], [19.9, 11.0], [16.5, 10.9]], hero ? C.skinD : C.redD);
+      if (hero) {
+        poly(g, [[15.2, 6.4], [15.8, 9.0], [18.4, 10.3], [20.9, 9.1], [21.3, 6.5], [18.1, 8.4]], C.skin);
+        oval(g, 18.05, 6.0, 3.15, 3.3, C.skin);
+        oval(g, 16.5, 6.8, 1.0, 2.5, C.skinD);
+        oval(g, 18.9, 5.4, 2.0, 1.4, C.skin);
+        oval(g, 15.1, 7.0, 0.62, 0.85, C.skinD);
+        /* چشم آبی، ابرو، بینی و دهان */
+        oval(g, 19.5, 6.55, 0.85, 0.62, '#f6f2ea');
+        oval(g, 19.7, 6.55, 0.42, 0.5, '#3a72b8');
+        oval(g, 19.8, 6.55, 0.2, 0.26, '#0d1a24');
+        oval(g, 19.5, 6.15, 0.9, 0.22, '#8a6a20');
+        limb(g, [[19.0, 5.85], [20.6, 5.7]], 0.32, C.hairD);
+        poly(g, [[21.0, 6.6], [21.55, 7.5], [20.9, 7.6]], C.skinD);
+        limb(g, [[19.2, 8.55], [20.8, 8.6]], 0.34, '#8a4536');
+        limb(g, [[19.3, 8.85], [20.6, 8.9]], 0.22, C.skinD);
+        /* موی بلوند شانه‌شده */
+        poly(g, [[14.7, 7.4], [14.8, 4.4], [16.2, 2.5], [18.3, 2.1], [20.4, 2.7], [21.4, 4.2], [21.6, 6.0], [20.8, 4.9], [18.4, 4.2], [16.0, 4.8], [15.4, 7.4]], C.hair);
+        poly(g, [[19.6, 4.0], [21.2, 3.3], [22.2, 4.2], [22.3, 5.3], [21.2, 4.9], [20.2, 4.7]], C.hairL);
+        poly(g, [[15.0, 6.8], [15.6, 4.6], [17.2, 3.4], [17.0, 4.6], [15.9, 6.6]], C.hair);
+        poly(g, [[16.0, 3.6], [18.2, 2.6], [20.2, 3.1], [18.4, 3.4], [17.0, 4.0]], C.hairL);
+        limb(g, [[15.2, 5.6], [15.4, 7.2]], 0.5, C.hairD);
+      } else {
+        /* کلاه‌خود آیرون‌من */
+        const helm = [[14.5, 6.6], [14.9, 3.6], [16.4, 2.3], [18.4, 1.9], [20.3, 2.6], [21.4, 4.2], [21.7, 6.6], [21.2, 9.2], [19.4, 10.6], [17.0, 10.3], [15.0, 9.0]];
+        poly(g, helm, C.red);
+        g.save(); cv(g, helm); g.clip();
+        g.fillStyle = C.redL; g.fillRect(14.4, 2.0, 3.4, 2.6);
+        g.fillStyle = C.redD; g.fillRect(20.2, 5.0, 2.0, 6.0);
+        g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(15.4, 2.6, 1.5, 1.2);
+        g.restore();
+        /* صورت‌پوش طلایی */
+        const face = [[17.4, 3.9], [20.9, 4.6], [21.5, 6.6], [21.2, 8.6], [19.9, 9.9], [18.3, 9.9], [17.2, 8.4], [17.0, 6.3]];
+        poly(g, face, C.gold);
+        g.save(); cv(g, face); g.clip();
+        g.fillStyle = C.goldL; g.fillRect(17.0, 3.6, 5.0, 1.5);
+        g.fillStyle = C.goldD; g.fillRect(17.0, 8.2, 5.2, 2.0);
+        g.fillStyle = 'rgba(0,0,0,.16)'; g.fillRect(17.0, 6.4, 1.2, 3.6);
+        g.restore();
+        /* شکاف چشم‌ها و دهان */
+        poly(g, [[18.1, 6.2], [19.5, 6.35], [19.4, 7.05], [18.1, 6.9]], C.dark);
+        poly(g, [[20.2, 6.5], [21.5, 6.65], [21.4, 7.35], [20.2, 7.2]], C.dark);
+        oval(g, 18.85, 6.6, 0.62, 0.42, 'rgba(150,240,255,.45)');
+        oval(g, 20.85, 6.9, 0.62, 0.42, 'rgba(150,240,255,.45)');
+        oval(g, 18.85, 6.6, 0.42, 0.28, C.eye);
+        oval(g, 20.85, 6.9, 0.42, 0.28, C.eye);
+        oval(g, 18.85, 6.6, 0.18, 0.13, '#ffffff');
+        oval(g, 20.85, 6.9, 0.18, 0.13, '#ffffff');
+        poly(g, [[18.8, 8.6], [20.4, 8.7], [20.4, 9.1], [18.8, 9.0]], '#6b3f10');
+        limb(g, [[19.2, 8.72], [20.0, 8.78]], 0.24, '#2a1008');
+        /* گوشکِ کناری و درزهای فلزی */
+        oval(g, 15.4, 7.1, 0.95, 1.1, C.gold);
+        oval(g, 15.4, 7.1, 0.45, 0.55, C.goldD);
+        limb(g, [[15.9, 4.2], [16.2, 9.4]], 0.4, C.redD);
+        limb(g, [[21.0, 3.4], [21.4, 5.2]], 0.35, C.redL);
+        poly(g, [[18.9, 1.9], [20.2, 2.4], [19.9, 3.2], [18.7, 2.8]], C.redL);
+      }
+
+      g.restore();
+    }, true, 3);
+  }
+
+  function hdArm(kind) {
+    const C = HD[kind], hero = kind === 'asman';
+    return get('hdarm:' + kind, 48, 22, (r, g) => {
+      g.save();
+      if (hero) {
+        /* بازوی آویزان با آستین آبی و مشت قرمز */
+        limb(g, [[8.6, 8.4], [10.3, 13.6]], 4.2, C.suit);
+        limb(g, [[10.3, 13.6], [11.6, 17.8]], 3.5, C.suit);
+        limb(g, [[8.9, 8.9], [10.4, 13.4]], 1.1, C.suitL);
+        limb(g, [[9.0, 9.0], [10.2, 13.0]], 0.5, 'rgba(255,255,255,.25)');
+        limb(g, [[11.2, 16.8], [11.9, 17.8]], 3.4, C.gold);
+        limb(g, [[11.5, 17.6], [12.7, 20.0]], 3.4, C.glove);
+        oval(g, 13.2, 20.2, 1.95, 1.8, C.glove);
+        oval(g, 13.7, 19.5, 1.15, 0.95, '#e0503a');
+        limb(g, [[12.4, 18.7], [14.2, 19.1]], 0.28, '#8a1418');
+        limb(g, [[12.3, 19.5], [14.3, 19.9]], 0.28, '#8a1418');
+        oval(g, 12.1, 18.4, 0.6, 0.9, C.suitD);
+      } else {
+        /* سرشانهٔ طلایی به شکل صفحهٔ زره */
+        poly(g, [[5.4, 6.6], [8.8, 5.9], [11.4, 6.9], [12.0, 9.4], [10.4, 11.6], [7.2, 11.4], [5.4, 9.4]], C.gold);
+        poly(g, [[5.8, 6.9], [8.7, 6.2], [11.0, 7.1], [9.0, 7.7], [6.4, 8.1]], C.goldL);
+        poly(g, [[6.2, 10.4], [10.5, 10.3], [9.4, 11.4], [7.0, 11.2]], C.goldD);
+        limb(g, [[6.4, 7.6], [9.6, 10.4]], 0.45, C.goldD);
+        /* بازو */
+        limb(g, [[10.8, 8.8], [17.0, 9.4]], 4.3, C.red);
+        limb(g, [[10.9, 8.2], [16.8, 8.8]], 1.2, C.redL);
+        /* آرنج */
+        oval(g, 18.3, 9.4, 2.2, 2.1, C.gold);
+        oval(g, 18.3, 9.0, 1.5, 1.0, C.goldL);
+        /* ساعد */
+        limb(g, [[19.5, 9.5], [26.2, 10.0]], 3.9, C.red);
+        limb(g, [[19.7, 8.9], [26.0, 9.4]], 1.1, C.redL);
+        limb(g, [[20.4, 10.9], [25.8, 11.3]], 0.6, C.redD);
+        /* مچ و دستکش */
+        poly(g, [[26.4, 7.5], [31.2, 7.8], [31.4, 12.0], [26.6, 11.7]], C.gold);
+        poly(g, [[26.7, 7.6], [31.0, 7.9], [31.1, 8.8], [26.8, 8.5]], C.goldL);
+        poly(g, [[26.6, 11.2], [31.3, 11.4], [31.3, 11.9], [26.6, 11.7]], C.goldD);
+        /* کف دست باز رو به جلو */
+        poly(g, [[31.3, 7.3], [35.2, 6.5], [36.4, 8.0], [36.5, 11.2], [35.0, 12.2], [31.3, 11.9]], C.gold);
+        limb(g, [[33.0, 6.9], [36.8, 6.5]], 1.15, C.gold);
+        limb(g, [[33.2, 8.2], [37.0, 8.0]], 1.05, C.gold);
+        limb(g, [[33.2, 9.5], [36.9, 9.5]], 1.0, C.gold);
+        limb(g, [[32.9, 10.7], [36.2, 10.9]], 0.95, C.goldD);
+        /* صفحهٔ پرتو */
+        oval(g, 34.0, 9.6, 3.6, 3.2, 'rgba(140,230,255,.30)');
+        oval(g, 34.0, 9.6, 2.2, 2.0, '#e6fdff');
+        oval(g, 34.0, 9.6, 1.35, 1.2, C.arc);
+        oval(g, 34.0, 9.6, 0.6, 0.55, '#ffffff');
+      }
+      g.restore();
+    }, true, 3);
   }
 
   const knife = () => get('knife', 14, 7, r => { r(0, 2, 5, 3, '#4a2c18'); r(4, 0, 2, 7, '#d9b24a'); r(6, 2, 6, 3, '#e6f0f8'); r(12, 3, 1, 1, '#e6f0f8'); }, true);
@@ -555,7 +785,15 @@ const Sprites = (() => {
     for (let x = 1; x < 28; x += 6) { r(x, 4, 2, 24, '#9aa2ad'); r(x + 1, 4, 1, 24, '#5c636d'); }
   });
 
-  return { tint, man, arm, knife, tile, palm, bush, ladder, backWall, backWood, barrel, propane, crate, cage, LOOKS };
+  // نقطهٔ چشم در فضای اسپرایت (برای شروع درست پرتو چشم)
+  const EYE = { asman: [20.0, 6.6], ahangar: [20.0, 6.8] };
+  // چهرهٔ کوچک برای نوار جان و منوها
+  function icon(g, kind, dx, dy, dw, dh) {
+    const s = man(kind, 'idle0'), k = s.width / 40;
+    g.drawImage(s, 9 * k, 0, 21 * k, 17 * k, dx, dy, dw, dh);
+  }
+
+  return { tint, man, arm, knife, tile, palm, bush, ladder, backWall, backWood, barrel, propane, crate, cage, LOOKS, icon, eye: k => EYE[k] };
 })();
 </script>
 <script>
@@ -1317,6 +1555,7 @@ class Player extends Body {
     }
     const pose = poseOf(this, this.anim, this.climbing, this.wall, this.landT);
     g.save();
+    if (this.hero === 'asman' || this.hero === 'ahangar') g.imageSmoothingEnabled = true;
     if (this.cloakT > 0) g.globalAlpha = 0.3;
     g.translate(Math.round(this.cx), Math.round(this.y + this.h));
     g.scale(dir, 1);
@@ -1327,7 +1566,7 @@ class Player extends Body {
     else if (this.landT > 0) g.scale(1.12, 0.9);
     // لگد: تنه کمی به عقب خم می‌شود
     if (this.kick > 2) { g.translate(-this.kick * 0.35, 0); g.rotate(-this.kick * 0.016); }
-    g.drawImage(Sprites.man(this.hero, pose), -18, -33);
+    g.drawImage(Sprites.man(this.hero, pose), -18, -33, 40, 34);
 
     const bob = pose === 'land' ? 3 : (pose === 'run1' || pose === 'run3' || pose === 'idle1') ? 1 : 0;
     g.translate(-3, -15 + bob);                    // شانه
@@ -1340,19 +1579,19 @@ class Player extends Body {
         g.beginPath(); g.arc(2, 0, 17, -1.3, a + 0.2); g.stroke();
       }
       g.rotate(a);
-      g.drawImage(Sprites.arm('hostage'), -8, -8);
-      if (!this.throwing) { g.rotate(-0.1); g.drawImage(Sprites.knife(), 0, 5); }
+      g.drawImage(Sprites.arm('hostage'), -8, -8, 48, 22);
+      if (!this.throwing) { g.rotate(-0.1); g.drawImage(Sprites.knife(), 0, 5, 14, 7); }
     } else if (this.slashT > 0) {
       const a = -2 + 3 * (1 - Math.max(0, this.slashT) / 0.18);
       g.strokeStyle = 'rgba(160,255,240,.85)'; g.lineWidth = 4;
       g.beginPath(); g.arc(2, 0, 26, -1.8, Math.min(a, 1.1)); g.stroke();
       g.rotate(Math.min(a, 1));
-      g.drawImage(Sprites.arm(this.hero), -8, -11);
+      g.drawImage(Sprites.arm(this.hero), -8, -11, 48, 22);
     } else {
       const climbRaise = this.climbing ? -1.2 + ((this.anim | 0) % 2) * 0.4 : 0;
-      g.rotate(climbRaise - this.kick * 0.03 + (this.hero === 'asman' ? 0.8 : 0));   // هوملندر مشتش رو پایین نگه می‌داره تا عقاب سینه دیده بشه
+      g.rotate(climbRaise - this.kick * 0.03);
       const empty = this.climbing || (this.hero === 'hunter' && game_spearOut());
-      g.drawImage(Sprites.arm(empty ? 'hostage' : this.hero), -8 - this.kick, -8);
+      g.drawImage(Sprites.arm(empty ? 'hostage' : this.hero), -8 - this.kick, -8, 48, 22);
     }
     g.restore();
     if (this.swing) {                                  // رد ضربه
@@ -1474,10 +1713,10 @@ const KITS = {
       const I = Input.state, P = Input.pressed, a = Act.aim(p), w = game.world;
       if (I.fire && p.cool <= 0) {
         p.cool = 0.15; p.kick = 3;
-        for (const off of [-3, 3]) {                    // پرتو از هر دو کف دست، بدون تفنگ
-          game.bullets.push(new Bullet(p.cx + a.x * 13, p.cy + a.y * 12 + off, a.x * 520 + rand(-8, 8), a.y * 520 + off * 11 + rand(-6, 6), { kind: 'repulsor', dmg: 2, pierce: 2, dig: 0.5, life: 0.7 }));
+        for (const off of [-2.6, 2.6]) {                // پرتو از هر دو کف دست، بدون تفنگ
+          game.bullets.push(new Bullet(p.cx + a.x * 19, p.cy - 4 + a.y * 12 + off, a.x * 520 + rand(-8, 8), a.y * 520 + off * 12 + rand(-6, 6), { kind: 'repulsor', dmg: 2, pierce: 2, dig: 0.5, life: 0.7 }));
         }
-        game.muzzle(p.cx + a.x * 24, p.cy + a.y * 22, p.dir, 6);
+        game.muzzle(p.cx + a.x * 21, p.cy - 4 + a.y * 17, p.dir, 6, '#7fe0ff');   // جرقهٔ آبی، نه آتش تفنگ
         game.particle(p.cx - a.x * 5, p.cy - 3, 0, 0, '#bff6ff', 0.12, 4, 0);
         game.shake(1); Sound.play('shoot');
       }
@@ -1632,7 +1871,8 @@ const KITS = {
       const I = Input.state, P = Input.pressed, a = Act.aim(p);
       p.beam = null;
       if (I.fire) {                                    // دو پرتو داغ از چشم‌ها
-        const ex = p.cx + p.dir * 5, ey = p.y + 1;
+        const e = Sprites.eye(p.hero) || [18, 6.4];
+        const ex = p.cx + (e[0] - 18) * p.dir, ey = p.y + p.h - 33 + e[1];
         let len = 0;
         while (len < 230 && !game.world.solidAt(ex + a.x * len, ey + a.y * len)) len += 4;
         p.beam = { x: ex, y: ey, tx: ex + a.x * len, ty: ey + a.y * len };
@@ -1988,7 +2228,7 @@ const Render = (() => {
     const p = game.player, W = D.viewW, H = D.VIEW_H;
     g.fillStyle = 'rgba(0,0,0,.65)'; g.fillRect(4, 4, 112, 26);
     g.fillStyle = '#2f8fe0'; g.fillRect(4, 4, 112, 1); g.fillRect(4, 29, 112, 1);
-    g.drawImage(Sprites.man(p.hero, 'idle0'), 9, 0, 21, 17, 5, 6, 24, 20);
+    Sprites.icon(g, p.hero, 5, 6, 24, 20);
     for (let i = 0; i < p.ammo; i++) { g.fillStyle = '#e9edf2'; g.fillRect(31 + i * 6, 8, 3, 8); g.fillStyle = '#f2b63a'; g.fillRect(31 + i * 6, 8, 3, 2); }
     text(g, `جان ${game.lives}`, 112, 23, 9, '#fff', 'right');
     const H_ = HEROES[p.hero];
@@ -2037,7 +2277,8 @@ const Render = (() => {
   // قهرمان کامل (بدن + سلاح) با کف پا در (x, y)
   function hero(g, id, x, y, s) {
     g.save(); g.translate(x, y); g.scale(s, s);
-    g.drawImage(Sprites.man(id, 'idle0'), -18, -33);
+    if (id === 'asman' || id === 'ahangar') g.imageSmoothingEnabled = true;
+    g.drawImage(Sprites.man(id, 'idle0'), -18, -33, 40, 34);
     g.drawImage(Sprites.arm(id), -10, -22, 39, 18);
     g.restore();
   }
@@ -2314,7 +2555,7 @@ class Game {
     }
   }
   gore(x, y, dir) { this.blood(x, y, dir, 16); this.debris(x, y, ['#c01818', '#6a4a30', '#3a3526'], 7); }
-  muzzle(x, y, dir = 1, size = 7) { this.particles.push({ muzzle: true, x, y, dir, size, life: 0.05, max: 0.05 }); }
+  muzzle(x, y, dir = 1, size = 7, col) { this.particles.push({ muzzle: true, x, y, dir, size, col, life: 0.06, max: 0.06 }); }
   shell(x, y, dir) { this.particle(x, y, -dir * rand(30, 80), rand(-170, -90), '#e8b83a', 0.9, 2, 600); }
   dust(x, y, n) { for (let i = 0; i < n; i++) this.particle(x + rand(-6, 6), y - 1, rand(-45, 45), rand(-30, -4), '#b8a888', rand(0.15, 0.4), rand(2, 4), 40); }
   smoke(x, y, n) { for (let i = 0; i < n; i++) this.particle(x, y, rand(-30, 30), rand(-35, 5), '#bdbab2', rand(0.2, 0.5), rand(3, 6), 40); }
@@ -2586,9 +2827,9 @@ class Game {
     for (const q of this.particles) {
       if (q.muzzle) {
         const z = q.size, d = q.dir;
-        g.fillStyle = '#ff9a1e'; g.fillRect(q.x - z / 2, q.y - z / 2, z, z);
+        g.fillStyle = q.col || '#ff9a1e'; g.fillRect(q.x - z / 2, q.y - z / 2, z, z);
         g.fillRect(d > 0 ? q.x : q.x - z * 2, q.y - 1, z * 2, 3); g.fillRect(q.x - 1, q.y - z, 2, z * 2);
-        g.fillStyle = '#fff6c0'; g.fillRect(q.x - z / 4, q.y - z / 4, z / 2 + 1, z / 2 + 1);
+        g.fillStyle = q.col ? '#eafdff' : '#fff6c0'; g.fillRect(q.x - z / 4, q.y - z / 4, z / 2 + 1, z / 2 + 1);
         continue;
       }
       if (q.ring) {

@@ -96,10 +96,10 @@ const KITS = {
       const I = Input.state, P = Input.pressed, a = Act.aim(p), w = game.world;
       if (I.fire && p.cool <= 0) {
         p.cool = 0.15; p.kick = 3;
-        for (const off of [-3, 3]) {                    // پرتو از هر دو کف دست، بدون تفنگ
-          game.bullets.push(new Bullet(p.cx + a.x * 13, p.cy + a.y * 12 + off, a.x * 520 + rand(-8, 8), a.y * 520 + off * 11 + rand(-6, 6), { kind: 'repulsor', dmg: 2, pierce: 2, dig: 0.5, life: 0.7 }));
+        for (const off of [-2.6, 2.6]) {                // پرتو از هر دو کف دست، بدون تفنگ
+          game.bullets.push(new Bullet(p.cx + a.x * 19, p.cy - 4 + a.y * 12 + off, a.x * 520 + rand(-8, 8), a.y * 520 + off * 12 + rand(-6, 6), { kind: 'repulsor', dmg: 2, pierce: 2, dig: 0.5, life: 0.7 }));
         }
-        game.muzzle(p.cx + a.x * 24, p.cy + a.y * 22, p.dir, 6);
+        game.muzzle(p.cx + a.x * 21, p.cy - 4 + a.y * 17, p.dir, 6, '#7fe0ff');   // جرقهٔ آبی، نه آتش تفنگ
         game.particle(p.cx - a.x * 5, p.cy - 3, 0, 0, '#bff6ff', 0.12, 4, 0);
         game.shake(1); Sound.play('shoot');
       }
@@ -254,7 +254,8 @@ const KITS = {
       const I = Input.state, P = Input.pressed, a = Act.aim(p);
       p.beam = null;
       if (I.fire) {                                    // دو پرتو داغ از چشم‌ها
-        const ex = p.cx + p.dir * 5, ey = p.y + 1;
+        const e = Sprites.eye(p.hero) || [18, 6.4];
+        const ex = p.cx + (e[0] - 18) * p.dir, ey = p.y + p.h - 33 + e[1];
         let len = 0;
         while (len < 230 && !game.world.solidAt(ex + a.x * len, ey + a.y * len)) len += 4;
         p.beam = { x: ex, y: ey, tx: ex + a.x * len, ty: ey + a.y * len };
