@@ -11,6 +11,7 @@ Object.assign(HEROES, {
 });
 
 const Act = {
+  // جهت حمله در چهار طرف
   aim(p) {
     const I = Input.state;
     if (I.up) return { x: 0, y: -1 };
@@ -18,7 +19,7 @@ const Act = {
     return { x: p.dir, y: 0 };
   },
   box(p, a, len, wide = 24) {
-    if (a.x) {
+    if (a.x) {                                          // ضربهٔ افقی زمینِ زیر پا را نمی‌کند
       const y = p.cy - wide / 2;
       return { x: a.x > 0 ? p.cx : p.cx - len, y, w: len, h: Math.min(wide, p.y + p.h - y) };
     }
@@ -55,6 +56,7 @@ const Act = {
 };
 
 const KITS = {
+  /* ───── جنگجوی سایه ───── */
   hunter: {
     move(p) { if (p.huntT > 0) p.vx *= 1.35; },
     act(p, game, dt) {
@@ -79,6 +81,7 @@ const KITS = {
     },
   },
 
+  /* ───── ترمیناتور ───── */
   ahangar: {
     move(p, game, dt) {
       const I = Input.state;
@@ -87,20 +90,20 @@ const KITS = {
         game.smoke(p.cx - p.dir * 9, p.y + 4, 1);
         if (Math.random() < 0.1) Sound.play('flame');
       }
-      if (I.down && !p.onGround && !I.fire) p.vy = Math.max(p.vy, 340);
+      if (I.down && !p.onGround && !I.fire) p.vy = Math.max(p.vy, 340);       // فرود سریع
     },
     act(p, game) {
       const I = Input.state, P = Input.pressed, a = Act.aim(p), w = game.world;
       if (I.fire && p.cool <= 0) {
         p.cool = 0.15; p.kick = 3;
-        for (const off of [-2.6, 2.6]) {
+        for (const off of [-2.6, 2.6]) {                // پرتو از هر دو کف دست، بدون تفنگ
           game.bullets.push(new Bullet(p.cx + a.x * 19, p.cy - 4 + a.y * 12 + off, a.x * 520 + rand(-8, 8), a.y * 520 + off * 12 + rand(-6, 6), { kind: 'repulsor', dmg: 2, pierce: 2, dig: 0.5, life: 0.7 }));
         }
-        game.muzzle(p.cx + a.x * 21, p.cy - 4 + a.y * 17, p.dir, 6, '#7fe0ff');
+        game.muzzle(p.cx + a.x * 21, p.cy - 4 + a.y * 17, p.dir, 6, '#7fe0ff');   // جرقهٔ آبی، نه آتش تفنگ
         game.particle(p.cx - a.x * 5, p.cy - 3, 0, 0, '#bff6ff', 0.12, 4, 0);
         game.shake(1); Sound.play('shoot');
       }
-      if (P.knife) {
+      if (P.knife) {                                   // پتک پیستونی
         const box = Act.box(p, a, 26, 26);
         Act.strike(game, box, 9 * Act.mult(p), p.dir, 320, 3); Act.swing(p, a, 24, '#ffd9a0'); game.shake(4); Sound.play('shotgun');
         if (I.down) Act.wave(game, p.cx, p.y + p.h, 64, 3, 240);
@@ -115,6 +118,7 @@ const KITS = {
     },
   },
 
+  /* ───── جاسم ───── */
   jasem: {
     move(p) { if (p.rollT > 0) { p.vx = p.rollDir * 330; } },
     act(p, game, dt) {
@@ -128,7 +132,7 @@ const KITS = {
         p.cool = 0.12; p.kick = 3; p.mag--; shot(a.x, a.y, p.mag === 0); game.shake(1);
         if (p.mag === 0) p.reload = 1.2;
       }
-      if (p.focusT > 0) {
+      if (p.focusT > 0) {                              // تمرکز: قفل و شلیک پشت سر هم
         p.focusTick -= dt;
         if (p.focusTick <= 0) {
           p.focusTick = 0.16;
@@ -136,7 +140,7 @@ const KITS = {
           if (e) { p.dir = sign(e.cx - p.cx) || p.dir; e.hurt(2, p.dir, game); game.bolts.push({ points: [[p.cx, p.cy - 2], [e.cx, e.cy]], life: 0.07, color: '#ffd84a' }); game.muzzle(p.cx + p.dir * 18, p.cy, p.dir, 7); Sound.play('shoot'); }
         }
       }
-      if (P.knife) {
+      if (P.knife) {                                   // قبضه + ضربهٔ تمام‌کننده
         const box = Act.box(p, { x: p.dir, y: 0 }, 20, 22);
         const weak = game.enemies.some(e => !e.dead && e.hp <= 6 && overlap(box, e));
         Act.strike(game, box, weak ? 8 : 3, p.dir, 160); p.knifeT = 0.26; p.throwing = true; Sound.play('knife');
@@ -148,10 +152,11 @@ const KITS = {
     },
   },
 
+  /* ───── اسماعیل ───── */
   ismail: {
     move(p, game) {
       if (p.rollT > 0) p.vx = p.rollDir * 300;
-      if (Act.targets(game, p, 90, 1).length) p.vx *= 1.2;
+      if (Act.targets(game, p, 90, 1).length) p.vx *= 1.2;          // نزدیک دشمن تندتر
       if (p.plunge) p.vy = 480;
     },
     act(p, game, dt) {
@@ -180,11 +185,11 @@ const KITS = {
         else {
           p.cool = 0.22;
           const box = Act.box(p, a, 30, 22);
-          const sneak = game.enemies.some(e => !e.dead && e.state === 'idle' && overlap(box, e));
+          const sneak = game.enemies.some(e => !e.dead && e.state === 'idle' && overlap(box, e));   // غافلگیری
           Act.strike(game, box, (sneak ? 12 : 3) * (p.counterT > 0 ? 2 : 1), p.dir, 70); Act.swing(p, a, 28, '#e8f2f8'); Sound.play('knife');
         }
       }
-      if (P.knife) {
+      if (P.knife) {                                   // قداره: دفاع + برگرداندن تیر
         p.parryT = 0.22; p.counterT = 0;
         Act.strike(game, Act.box(p, a, 24, 24), 3, p.dir, 130, 1); Act.swing(p, a, 22, '#ffe9a0', 0.2); p.cool = 0.1; Sound.play('knife');
       }
@@ -198,6 +203,7 @@ const KITS = {
     },
   },
 
+  /* ───── گیسو ───── */
   giso: {
     move(p) {
       const I = Input.state;
@@ -208,13 +214,13 @@ const KITS = {
     act(p, game, dt) {
       const I = Input.state, P = Input.pressed, a = Act.aim(p), m = Act.mult(p) * (p.counterT > 0 ? 2 : 1);
       p.comboT -= dt; if (p.comboT <= 0) p.combo = 0;
-      if (I.fire && p.cool <= 0) {
+      if (I.fire && p.cool <= 0) {                     // قداره: ترکیب سه‌ضربه
         const third = p.combo === 2;
         p.cool = third ? 0.34 : 0.18; p.comboT = 0.6; p.combo = (p.combo + 1) % 3;
         Act.strike(game, Act.box(p, a, third ? 38 : 30, third ? 32 : 22), (third ? 7 : 3) * m, p.dir, third ? 200 : 80, 1);
         Act.swing(p, a, third ? 34 : 28, third ? '#9fffe8' : '#eef6ff'); Sound.play('knife'); p.counterT = 0;
       }
-      if (P.knife && Act.ready(p, 'mace')) {
+      if (P.knife && Act.ready(p, 'mace')) {           // گرز: چرخشی و سنگین
         p.cd.mace = 0.8; p.cool = 0.4; p.flip = 0.28;
         Act.strike(game, { x: p.cx - 32, y: p.y - 8, w: 64, h: p.h + 10 }, 9 * m, p.dir, 240, 2); Act.swing(p, a, 32, '#ffc870', 0.28); game.shake(4); Sound.play('shotgun');
         if (I.down && p.onGround) Act.wave(game, p.cx, p.y + p.h, 70, 5, 260);
@@ -232,12 +238,13 @@ const KITS = {
     },
   },
 
+  /* ───── هوملندر ───── */
   asman: {
     move(p, game, dt) {
       const I = Input.state;
       if (I.jump && !p.onGround && !p.wall) p.hover = true;
       if (p.onGround) p.hover = false;
-      if (p.hover) {
+      if (p.hover) {                                   // پرواز آزاد: پرش/بالا اوج، پایین فرود
         p.vy = I.down ? 260 : (I.jump || I.up) ? -160 : 0;
         if (Math.random() < 0.3) game.particle(p.cx - p.dir * 8, p.cy, rand(-10, 10), rand(20, 60), '#ffd9a0', 0.25, 2, 0);
       }
@@ -246,7 +253,7 @@ const KITS = {
     act(p, game, dt) {
       const I = Input.state, P = Input.pressed, a = Act.aim(p);
       p.beam = null;
-      if (I.fire) {
+      if (I.fire) {                                    // دو پرتو داغ از چشم‌ها
         const e = Sprites.eye(p.hero) || [18, 6.4];
         const ex = p.cx + (e[0] - 18) * p.dir, ey = p.y + p.h - 33 + e[1];
         let len = 0;

@@ -42,7 +42,7 @@ class Player extends Body {
   hurt(game) {
     if (this.dead || this.invul > 0 || this.dashT > 0) return;
     if (this.shieldT > 0) {
-      if (this.shieldHits > 0 && --this.shieldHits === 0) { this.shieldT = 0; this.invul = 0.6; Act.wave(game, this.cx, this.cy, 50, 4, 200); }
+      if (this.shieldHits > 0 && --this.shieldHits === 0) { this.shieldT = 0; this.invul = 0.6; Act.wave(game, this.cx, this.cy, 50, 4, 200); }   // شکستن سپر
       else if (this.shieldHits > 0) this.invul = 0.2;
       return;
     }
@@ -80,6 +80,7 @@ class Player extends Body {
     this.wall = 0;
     if (!this.onGround && !this.climbing && move && w.rectSolid(this.x + move, this.y + 2, this.w, this.h - 6)) this.wall = move;
 
+    // رسیدن به لبه هنگام بالا رفتن از دیوار: خودش را بالا می‌کشد
     if (wasWall && !this.wall && move === wasWall && !this.onGround && !this.climbing && this.vy < 0) {
       this.vy = -250; game.dust(this.cx + move * 5, this.y + this.h, 3);
     }
@@ -104,7 +105,7 @@ class Player extends Body {
         if (this.onGround) this.fuel = Math.min(1.6, this.fuel + dt * 3);
         else if (I.jump && this.vy > -160 && !this.wall) {
           if (this.fuel > 0) { this.fuel -= dt; this.vy = Math.max(-165, this.vy - 2600 * dt); }
-          else this.vy = Math.min(this.vy, 70);
+          else this.vy = Math.min(this.vy, 70);                 // سوخت تمام شد: آرام پایین می‌آید
           for (let i = 0; i < 2; i++) game.particle(this.cx - this.dir * 7, this.y + 17, rand(-18, 18), rand(90, 190), pick(['#fff0a0', '#ffb020', '#ff6a14']), 0.2, 3, 0);
           if (Math.random() < 0.15) Sound.play('flame');
         }
@@ -130,7 +131,7 @@ class Player extends Body {
     }
 
     this.x = clamp(this.x, 0, w.w * D.TILE - this.w);
-    if (this.y < -6) { this.y = -6; this.vy = Math.max(this.vy, 0); }
+    if (this.y < -6) { this.y = -6; this.vy = Math.max(this.vy, 0); }     // سقف آسمان
     if (this.y > w.h * D.TILE + 20) { this.invul = 0; this.dashT = 0; this.die(game); }
   }
 
@@ -138,7 +139,7 @@ class Player extends Body {
     this.cool = H.rate; this.kick = H.kick;
     const d = this.dir, y = this.y + 11, x = this.cx + d * 13;
     this.push = -d * H.recoil;
-    if (!this.onGround && !this.climbing && H.recoil > 100) this.vy = Math.min(this.vy, 0) - 35;
+    if (!this.onGround && !this.climbing && H.recoil > 100) this.vy = Math.min(this.vy, 0) - 35;   // لگد در هوا
     if (H.shake) game.shake(H.shake);
     const add = b => game.bullets.push(b);
     const sx = game.world.solidAt(x, y) ? this.cx + d * 4 : x;
@@ -169,6 +170,16 @@ class Player extends Body {
       add(new Bullet(sx, y, d * 800, 0, { dmg: 6, dig: 3, pierce: 4, life: 0.8 })); flash(32, 10); game.shell(this.cx, y - 2, d); Sound.play('shotgun');
     }
   }
+  // ضربهٔ شمشیر: دشمن، اشیا، گلولهٔ دشمن و زمین
+  slash(game, dmg) {
+    const d = this.dir, box = { x: d > 0 ? this.cx : this.cx - 28, y: this.y - 4, w: 28, h: this.h + 6 };
+    for (const e of game.enemies) if (!e.dead && overlap(box, e)) e.hurt(dmg, d, game);
+    for (const o of game.props) if (!o.dead && o.shootable && overlap(box, o)) o.hit(1, game);
+    for (const b of game.bullets) if (!b.friendly && overlap(box, { x: b.x - 2, y: b.y - 2, w: 4, h: 4 })) { b.friendly = true; b.vx = -b.vx * 1.4; b.vy *= -1; Sound.play('hit'); }
+    game.burstCorpses(box, d);
+    const tx = Math.floor((this.cx + d * 12) / D.TILE);
+    for (const yy of [this.y + 3, this.y + this.h - 3]) game.world.damage(tx, Math.floor(yy / D.TILE), 1, game);
+  }
   useSpecial(game, H) {
     if (this.ammo <= 0) return;
     this.ammo--;
@@ -186,7 +197,7 @@ class Player extends Body {
     const box = { x: this.dir > 0 ? this.x + this.w : this.x - 17, y: this.y, w: 17, h: this.h };
     for (const e of game.enemies) if (!e.dead && overlap(box, e)) { e.hurt(strong ? 8 : 3, this.dir, game); game.shake(2); }
     for (const o of game.props) if (!o.dead && o.shootable && overlap(box, o)) {
-      if (o.kind === 'propane') o.push(this.dir, game); else o.hit(1, game);
+      if (o.kind === 'propane') o.push(this.dir, game); else o.hit(1, game);      // لگد به کپسول
     }
     game.burstCorpses(box, this.dir);
     const w = game.world, dmg = strong ? 3 : 1;
@@ -215,18 +226,20 @@ class Player extends Body {
     if (this.cloakT > 0) g.globalAlpha = 0.3;
     g.translate(Math.round(this.cx), Math.round(this.y + this.h));
     g.scale(dir, 1);
+    // کشیدگی هنگام پرش و پهن‌شدن هنگام فرود
     if (this.slideT > 0) { g.translate(-4, 0); g.rotate(-0.75); }
     else if (this.flip > 0) { g.translate(0, -12); g.rotate((1 - this.flip / 0.35) * Math.PI * 2); g.translate(0, 12); }
     else if (!this.onGround && !this.climbing && this.vy < -150) g.scale(0.92, 1.1);
     else if (this.landT > 0) g.scale(1.12, 0.9);
+    // لگد: تنه کمی به عقب خم می‌شود
     if (this.kick > 2) { g.translate(-this.kick * 0.35, 0); g.rotate(-this.kick * 0.016); }
     g.drawImage(Sprites.man(this.hero, pose), -18, -33, 40, 34);
 
     const bob = pose === 'land' ? 3 : (pose === 'run1' || pose === 'run3' || pose === 'idle1') ? 1 : 0;
-    g.translate(-3, -15 + bob);
+    g.translate(-3, -15 + bob);                    // شانه
     g.scale(0.82, 0.82);
     if (this.knifeT > 0) {
-      const t = 1 - this.knifeT / 0.26;
+      const t = 1 - this.knifeT / 0.26;            // ۰ تا ۱: عقب‌بردن، ضربه، برگشت
       const a = t < 0.25 ? -2.2 * (t / 0.25) : t < 0.6 ? -2.2 + 3.1 * ((t - 0.25) / 0.35) : 0.9 * (1 - (t - 0.6) / 0.4);
       if (!this.throwing && t > 0.25 && t < 0.7) {
         g.strokeStyle = 'rgba(230,244,255,.85)'; g.lineWidth = 3;
@@ -248,7 +261,7 @@ class Player extends Body {
       g.drawImage(Sprites.arm(empty ? 'hostage' : this.hero), -8 - this.kick, -8, 48, 22);
     }
     g.restore();
-    if (this.swing) {
+    if (this.swing) {                                  // رد ضربه
       const s = this.swing, k = 1 - s.t / s.dur;
       g.save(); g.translate(this.cx, this.cy - 2); g.scale(this.dir, 1); g.rotate(s.a);
       g.strokeStyle = s.color; g.globalAlpha = 0.9 - k * 0.5; g.lineWidth = 4;

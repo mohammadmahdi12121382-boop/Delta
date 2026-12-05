@@ -1,0 +1,509 @@
+'use strict';
+/* حلقهٔ اصلی و قوانین بازی */
+class Game {
+  constructor() { this.state = 'title'; this.time = 0; this.load(); }
+
+  load() {
+    const level = buildLevel1();
+    this.level = level; this.world = level.world;
+    Object.assign(this, {
+      enemies: [], props: [], bullets: [], grenades: [], particles: [], bombs: [], pending: [], strikes: [],
+      corpses: [], bolts: [], mines: [], spear: null, slowT: 0, freeze: 0, fires: [], score: 0, kills: 0, lives: 3, rescued: 0, totalCages: 0, shakeAmt: 0, msg: '', msgT: 0, respawnT: 0,
+      boss: null, chopper: null, endT: 0, elapsed: 0,
+    });
+    for (const t of level.things) {
+      const x = (t.x + 0.5) * D.TILE, y = t.y * D.TILE;
+      if (t.type === 'start') this.checkpoint = { x, y };
+      else if (ENEMY_TYPES[t.type]) this.enemies.push(new Enemy(t.type, x, y));
+      else if (t.type === 'cage') { this.props.push(new Cage(x, y)); this.totalCages++; }
+      else if (t.type === 'flag') this.props.push(new Flag(x, y));
+      else if (t.type === 'boss') { this.boss = new Boss(x, y); this.enemies.push(this.boss); }
+      else this.props.push(new Prop(t.type, x, y));
+    }
+    this.player = new Player(this.checkpoint.x, this.checkpoint.y, Menu.startHero);
+    this.camX = 0; this.camY = this.player.y - D.VIEW_H * 0.6;
+  }
+
+  say(msg, t = 2.2) { this.msg = msg; this.msgT = t; }
+  shake(a) { this.shakeAmt = Math.min(8, Math.max(this.shakeAmt, a)); }
+  setCheckpoint(x, y) { this.checkpoint = { x, y }; Sound.play('flag'); this.say('ایست بازرسی ثبت شد'); }
+
+  rescue(cage) {
+    this.rescued++; this.lives++; this.score += 500; Sound.play('rescue');
+    const next = pick(Object.keys(HEROES).filter(h => h !== this.player.hero));
+    this.player.dashT = 0;
+    this.player.setHero(next); this.spear = null; this.player.invul = Math.max(this.player.invul, 1);
+    this.say(`${HEROES[next].name} به تیم پیوست — ${HEROES[next].gun}`);
+    this.debris(cage.cx, cage.cy, ['#8a929d', '#4a5058'], 14);
+  }
+
+  playerDied() {
+    this.lives--; this.shake(5);
+    this.respawnT = 1.1;
+  }
+  respawn() {
+    if (this.lives <= 0) { this.state = 'over'; this.stateT = 0; return; }
+    let { x, y } = this.checkpoint;
+    // اگر زمین ایست بازرسی تخریب شده باشد، سکوی امن ساخته می‌شود
+    const tx = Math.floor(x / D.TILE), ty = Math.floor(y / D.TILE);
+    for (let dx = -1; dx <= 1; dx++) {
+      if (this.world.get(tx + dx, ty) === T.EMPTY) this.world.set(tx + dx, ty, T.STEEL);
+      for (let dy = 1; dy <= 2; dy++) if (this.world.get(tx + dx, ty - dy) !== T.STEEL) this.world.set(tx + dx, ty - dy, T.EMPTY);
+    }
+    const hero = pick(Object.keys(HEROES));
+    this.player = new Player(x, y, hero);
+    this.slowT = 0; this.spear = null; this.mines = [];
+    this.bullets = this.bullets.filter(b => b.friendly);
+    this.bombs = [];
+    for (const e of this.enemies) if (e instanceof Enemy && Math.abs(e.cx - x) < 130) { e.dead = true; }
+    this.say(`${HEROES[hero].name} وارد میدان شد`);
+  }
+
+  explode(x, y, r, safe) {   // safe: به بازیکن آسیب نمی‌زند
+    Sound.play('boom'); this.shake(r / 6);
+    if (r >= 36) this.freeze = Math.max(this.freeze, 0.05);
+    const S = D.TILE, w = this.world;
+    for (let ty = Math.floor((y - r) / S); ty <= Math.floor((y + r) / S); ty++)
+      for (let tx = Math.floor((x - r) / S); tx <= Math.floor((x + r) / S); tx++)
+        if (Math.hypot((tx + 0.5) * S - x, (ty + 0.5) * S - y) < r) w.damage(tx, ty, 4, this);
+    const near = o => Math.hypot(o.cx - x, o.cy - y) < r + 6;
+    this.blasting = true;
+    for (const e of this.enemies) if (!e.dead && e !== this.boss && near(e)) e.hurt(8, sign(e.cx - x), this);
+    this.blasting = false;
+    // آسیب انفجار به رئیس
+    const b = this.boss;
+    if (b && !b.dead && b.dying < 0 && x > b.x - r * 0.6 && x < b.x + b.w + r * 0.6 && y > b.y - r * 0.6 && y < b.y + b.h + r * 0.6) b.hurt(9, 0, this);
+    for (const o of this.props) if (!o.dead && o.shootable && near(o)) {
+      o.hit(5, this);
+      if (o.kind === 'barrel' && o.fuse >= 0) o.fuse = Math.min(o.fuse, rand(0.1, 0.22));   // زنجیرهٔ انفجار
+    }
+    const p = this.player;
+    if (!safe && !p.dead && Math.hypot(p.cx - x, p.cy - y) < r * 0.95) p.hurt(this);
+    this.burstCorpses({ x: x - r * 0.8, y: y - r * 0.8, w: r * 1.6, h: r * 1.6 }, 1);
+    for (let i = 0; i < r * 0.9; i++) {
+      const a = rand(0, 6.28), s = rand(20, r * 3);
+      this.particle(x + Math.cos(a) * 4, y + Math.sin(a) * 4, Math.cos(a) * s, Math.sin(a) * s - 20,
+        pick(['#fff3a0', '#ffb020', '#ff6a14', '#c2361a', '#8d8a85', '#55524e']), rand(0.2, 0.6), rand(3, 8), 40);
+    }
+    this.particles.push({ flash: true, x, y, r: r * 0.7, life: 0.08, max: 0.08 });
+    this.particles.push({ ring: true, x, y, r: r * 1.3, life: 0.2, max: 0.2 });
+    this.smoke(x, y, Math.round(r / 5));
+    // آتشی که چند ثانیه روی زمین می‌ماند
+    for (let i = 0; i < r / 12; i++) {
+      const fx = x + rand(-r, r) * 0.8;
+      for (let fy = y - 8; fy < y + r; fy += 4) if (w.solidAt(fx, fy) && !w.solidAt(fx, fy - 4)) { this.fires.push({ x: fx, y: fy - (fy % D.TILE), life: rand(1, 2.6) }); break; }
+    }
+    if (this.fires.length > 40) this.fires.splice(0, this.fires.length - 40);
+  }
+
+  crush(box, vy) {
+    if (vy < 60) return;
+    for (const e of this.enemies) if (e instanceof Enemy && !e.dead && overlap(box, e)) e.die(0, this);
+    const p = this.player;
+    if (!p.dead && overlap(box, p)) { p.invul = 0; p.hurt(this); }
+    for (const o of this.props) if (!o.dead && o.shootable && overlap(box, o)) o.hit(5, this);
+  }
+
+  particle(x, y, vx, vy, color, life, size, grav) {
+    if (this.particles.length < 900) this.particles.push({ x, y, vx, vy, color, life, max: life, size, grav });
+  }
+  debris(x, y, colors, n) { for (let i = 0; i < n; i++) this.particle(x + rand(-6, 6), y + rand(-6, 6), rand(-80, 80), rand(-150, 20), pick(colors), rand(0.4, 0.9), irand(2, 4), 600); }
+  blood(x, y, dir, n) {
+    for (let i = 0; i < n * 2; i++) {
+      if (this.particles.length >= 900) break;
+      const life = rand(0.4, 1.1);
+      this.particles.push({ x, y: y + rand(-4, 4), vx: dir * rand(20, 190) + rand(-50, 50), vy: rand(-220, 40), color: pick(['#d81c1c', '#b01212', '#7e0a0a']), life, max: life, size: pick([1, 2, 2, 3]), grav: 700, blood: true });
+    }
+  }
+  // بدن به تکه‌های کوچکِ همان پیکسل‌های خودش تقسیم می‌شود
+  gib(body, kind, dir, burnt) {
+    const img = Sprites.man(kind, 'idle0');
+    const data = img.getContext('2d').getImageData(0, 0, img.width, img.height).data;
+    for (let sy = 0; sy < img.height; sy += 3) for (let sx = 0; sx < img.width; sx += 3) {
+      const k = ((sy + 1) * img.width + sx + 1) * 4;
+      if (data[k + 3] < 200 || this.particles.length >= 900) continue;
+      const meat = Math.random() < (burnt ? 0.1 : 0.28), life = rand(0.7, 1.8);
+      this.particles.push({
+        x: body.cx + sx - 18, y: body.y + body.h + sy - 33, vx: dir * rand(10, 130) + (sx - 18) * rand(3, 9), vy: (sy - 24) * rand(3, 9) - rand(60, 200),
+        color: meat ? pick(['#c41414', '#8a0c0c']) : burnt ? pick(['#1a1410', '#2e241c', '#45342a']) : `rgb(${data[k]},${data[k + 1]},${data[k + 2]})`, life, max: life, size: 3, grav: 700, blood: meat,
+      });
+    }
+  }
+  gore(x, y, dir) { this.blood(x, y, dir, 16); this.debris(x, y, ['#c01818', '#6a4a30', '#3a3526'], 7); }
+  muzzle(x, y, dir = 1, size = 7, col) { this.particles.push({ muzzle: true, x, y, dir, size, col, life: 0.06, max: 0.06 }); }
+  shell(x, y, dir) { this.particle(x, y, -dir * rand(30, 80), rand(-170, -90), '#e8b83a', 0.9, 2, 600); }
+  dust(x, y, n) { for (let i = 0; i < n; i++) this.particle(x + rand(-6, 6), y - 1, rand(-45, 45), rand(-30, -4), '#b8a888', rand(0.15, 0.4), rand(2, 4), 40); }
+  smoke(x, y, n) { for (let i = 0; i < n; i++) this.particle(x, y, rand(-30, 30), rand(-35, 5), '#bdbab2', rand(0.2, 0.5), rand(3, 6), 40); }
+  corpse(body, kind, dir, burnt) {
+    if (this.corpses.length >= 40) this.corpses.shift();
+    const c = new Body(body.x, body.y, body.w, body.h);
+    Object.assign(c, { kind, burnt, dir: -(dir || 1), vx: (dir || rand(-1, 1)) * rand(80, 170), vy: -rand(140, 260), angle: 0, spin: (dir || 1) * rand(5, 11), age: 0, lying: false });
+    this.corpses.push(c);
+  }
+  // جنازه با تیر، ضربه یا انفجار می‌ترکد
+  burstCorpses(box, dir) {
+    for (const c of this.corpses) if (!c.dead && c.age > 0.2 && overlap(box, c)) {
+      c.dead = true; this.gib(c, c.kind, dir || 1, c.burnt); this.blood(c.cx, c.cy, dir || 1, 10); Sound.play('hit');
+    }
+  }
+  updateCorpses(dt) {
+    for (const c of this.corpses) {
+      c.age += dt; c.fall(dt);
+      const vx = c.vx, vy = c.vy;
+      c.move(this.world, dt);
+      if (c.hitWall) c.vx = -vx * 0.4;
+      if (c.onGround) {
+        c.vx *= 0.8;
+        if (vy > 160) c.vy = -vy * 0.3;
+        else if (!c.lying) {                       // روی زمین دراز می‌شود
+          const bottom = c.y + c.h, nx = c.cx - 11;
+          if (!this.world.rectSolid(nx, bottom - 8, 22, 8)) { c.x = nx; c.y = bottom - 8; c.w = 22; c.h = 8; }
+          c.lying = true; c.angle = -Math.PI / 2;
+        }
+      }
+      if (!c.lying) c.angle += c.spin * dt;
+      if (c.burnt && c.age < 3 && Math.random() < 0.25) this.particle(c.cx + rand(-8, 8), c.cy, rand(-8, 8), rand(-45, -15), pick(['#ff8a1e', '#ffd24a', '#555']), rand(0.2, 0.5), 3, 0);
+      if (c.y > this.world.h * D.TILE) c.dead = true;
+    }
+    this.corpses = this.corpses.filter(c => !c.dead);
+  }
+
+  // صاعقه: نزدیک‌ترین دشمنِ روبه‌رو را می‌زند و به بعدی‌ها می‌پرد
+  lightning(x, y, dir) {
+    const hit = new Set(), points = [[x, y]];
+    let from = { x, y };
+    for (let n = 0; n < 4; n++) {
+      let best = null, bd = n ? 90 : 170;
+      for (const e of this.enemies) {
+        if (e.dead || hit.has(e) || (!n && (e.cx - from.x) * dir < -8)) continue;
+        const d = Math.hypot(e.cx - from.x, e.cy - from.y);
+        if (d < bd) { best = e; bd = d; }
+      }
+      if (!best) break;
+      hit.add(best); from = { x: best.cx, y: best.cy }; points.push([from.x, from.y]); best.hurt(n ? 2 : 4, dir, this);
+    }
+    if (points.length === 1) {                      // کسی نبود: به دیوار می‌خورد
+      let ex = x;
+      for (let i = 0; i < 20 && !this.world.solidAt(ex, y); i++) ex += dir * 6;
+      this.world.damage(Math.floor(ex / D.TILE), Math.floor(y / D.TILE), 1, this);
+      for (const o of this.props) if (!o.dead && o.shootable && Math.abs(o.cy - y) < 18 && (o.cx - x) * dir > -4 && Math.abs(o.cx - x) <= Math.abs(ex - x) + 8) o.hit(1, this);
+      points.push([ex, y]);
+    }
+    this.bolts.push({ points, life: 0.12 });
+  }
+  shockwave(x, y) {
+    this.shake(8); Sound.play('boom'); this.freeze = 0.06;
+    this.particles.push({ ring: true, x, y, r: 110, life: 0.3, max: 0.3 });
+    for (const e of this.enemies) if (!e.dead && Math.hypot(e.cx - x, e.cy - y) < 95) {
+      e.hurt(e === this.boss ? 12 : 8, sign(e.cx - x) || 1, this); this.bolts.push({ points: [[x, y], [e.cx, e.cy]], life: 0.2 });
+    }
+    for (const o of this.props) if (!o.dead && o.shootable && Math.hypot(o.cx - x, o.cy - y) < 80) o.hit(5, this);
+  }
+
+  // نیزه می‌رود، از دشمن‌ها رد می‌شود و به دست صاحبش برمی‌گردد
+  updateSpear(dt) {
+    const s = this.spear, p = this.player;
+    if (!s) return;
+    if (p.dead || p.hero !== 'hunter') { this.spear = null; return; }
+    s.t += dt;
+    if (!s.back && s.t > 0.36) { s.back = true; s.hit.clear(); }
+    if (s.back) {
+      const dx = p.cx - s.x, dy = p.cy - s.y, d = Math.hypot(dx, dy) || 1;
+      s.vx = dx / d * 520; s.vy = dy / d * 520;
+      if (d < 14 || s.t > 3) { this.spear = null; Sound.play('hit'); return; }
+    }
+    for (let k = 0; k < 4; k++) {
+      s.x += s.vx * dt / 4; s.y += s.vy * dt / 4;
+      const box = { x: s.x - 9, y: s.y - 5, w: 18, h: 10 };
+      for (const e of this.enemies) if (!e.dead && !s.hit.has(e) && overlap(box, e)) { s.hit.add(e); e.hurt(s.dmg, sign(s.vx), this); }
+      for (const o of this.props) if (!o.dead && o.shootable && !s.hit.has(o) && overlap(box, o)) { s.hit.add(o); o.hit(1, this); }
+      this.burstCorpses(box, sign(s.vx));
+      if (!s.back && this.world.solidAt(s.x, s.y)) { this.world.damage(Math.floor(s.x / D.TILE), Math.floor(s.y / D.TILE), 1, this); s.back = true; s.hit.clear(); }
+    }
+  }
+  // مین مغناطیسی: دشمن‌های نزدیک را می‌کشد و بعد منفجر می‌شود
+  updateMines(dt) {
+    for (const m of this.mines) {
+      m.t += dt;
+      if (!this.world.solidAt(m.x, m.y + 5)) m.y += 140 * dt;
+      const near = this.enemies.filter(e => e instanceof Enemy && !e.dead && Math.hypot(e.cx - m.x, e.cy - m.y) < 80);
+      if (m.t > 0.6 && near.length && m.pull === undefined) { m.pull = 1; Sound.play('hiss'); }
+      if (m.pull !== undefined) {
+        m.pull -= dt;
+        for (const e of near) e.knock = sign(m.x - e.cx) * 110;
+        if (m.pull <= 0) { m.dead = true; this.explode(m.x, m.y - 4, 44, true); }
+      }
+      if (m.t > 20) m.dead = true;
+    }
+    this.mines = this.mines.filter(m => !m.dead);
+  }
+
+  airstrike(x) {
+    this.say('حملهٔ هوایی!', 1.2); Sound.play('alert');
+    for (let i = 0; i < 5; i++) this.strikes.push({ t: 0.35 + i * 0.12, x: x + (i - 2) * 30 });
+  }
+
+  bossDefeated() {
+    this.say('رئیس نابود شد! خودت را به هلیکوپتر برسان', 4);
+    const x = 222 * D.TILE;
+    this.chopper = { x: x + 220, y: 11 * D.TILE, targetX: x };
+    // اگر زیر نردبان خالی شده باشد، سکوی نجات ساخته می‌شود
+    for (let tx = 219; tx <= 225; tx++) this.world.set(tx, 18, T.STEEL);
+    for (let tx = 220; tx <= 224; tx++) for (let ty = 14; ty < 18; ty++) this.world.set(tx, ty, T.EMPTY);
+    const p = this.player;
+    if (!p.dead && this.world.rectSolid(p.x, p.y, p.w, p.h)) { p.y = 18 * D.TILE - p.h; p.vy = 0; }
+  }
+
+  update(dt) {
+    this.time += dt;
+    const P = Input.pressed, tapped = Input.taps.length > 0 || P.confirm;
+    if (['title', 'heroes', 'update', 'pause'].includes(this.state)) return Menu.update(this);
+    if (this.state === 'over' || this.state === 'win') {
+      this.stateT += dt;
+      if (this.stateT > 1.2 && tapped) { this.load(); this.state = 'title'; }
+      if (this.state === 'win') this.updateParticles(dt);
+      return;
+    }
+    if (P.pauseKey) { this.state = 'pause'; return; }
+    // مکث بسیار کوتاه روی انفجارهای بزرگ تا ضربه حس شود
+    if (this.freeze > 0) { this.freeze -= dt; return; }
+
+    this.msgT -= dt; this.elapsed += dt;
+    Input.setExtra(HEROES[this.player.hero].labels);
+    const p = this.player;
+    if (this.state === 'play') p.update(dt, this);
+    if (p.dead) { this.respawnT -= dt; if (this.respawnT <= 0) this.respawn(); }
+
+    const camR = this.camX + D.viewW;
+    // در حالت «کند کردن زمان» فقط دشمن‌ها و تیرهایشان کند می‌شوند
+    this.slowT -= dt;
+    const edt = this.slowT > 0 ? dt * 0.3 : dt;
+    for (const b of this.bolts) b.life -= dt;
+    this.bolts = this.bolts.filter(b => b.life > 0);
+    // فقط موجودات نزدیک دوربین فعال‌اند
+    for (const e of this.enemies) if (!e.dead && (e === this.boss || (e.x < camR + 60 && e.x > this.camX - 120))) e.update(edt, this);
+    if (this.boss && !this.boss.active && !this.boss.dead && p.cx > this.level.bossGate) { this.boss.active = true; this.say('هشدار: هلیکوپتر زرهی!', 3); }
+    for (const o of this.props) if (!o.dead && o.x < camR + 150 && o.x > this.camX - 200) o.update(dt, this);
+    for (const b of this.bullets) b.update(b.friendly ? dt : edt, this);
+    for (const g of this.grenades) g.update(dt, this);
+    for (const b of this.bombs) {
+      b.vy += 420 * edt; b.x += b.vx * edt; b.y += b.vy * edt;
+      if (this.world.solidAt(b.x, b.y) || (!p.dead && overlap({ x: b.x - 3, y: b.y - 3, w: 6, h: 6 }, p)) || b.y > this.world.h * D.TILE) { b.dead = true; this.explode(b.x, b.y, 28, false); }
+    }
+    for (const s of this.strikes) {
+      s.t -= dt;
+      if (s.t <= 0) {
+        let y = this.camY;
+        while (y < this.world.h * D.TILE && !this.world.solidAt(s.x, y + 8) && !this.enemies.some(e => !e.dead && overlap({ x: s.x - 6, y, w: 12, h: 8 }, e))) y += 8;
+        s.dead = true; this.explode(s.x, y, 38, true);
+      }
+    }
+    for (const q of this.pending) { q.t -= dt; if (q.t <= 0) { q.dead = true; this.explode(q.x, q.y, q.r, false); } }
+    this.world.update(dt, this);
+    this.updateSpear(dt);
+    this.updateMines(edt);
+    this.updateParticles(dt);
+    this.updateCorpses(dt);
+    for (const f of this.fires) {
+      f.life -= dt;
+      if (!this.world.solidAt(f.x, f.y + 2)) f.life = 0;
+      for (const e of this.enemies) if (e instanceof Enemy && !e.dead && overlap({ x: f.x - 5, y: f.y - 8, w: 10, h: 8 }, e)) e.ignite(this);
+      if (Math.random() < 0.35) this.particle(f.x + rand(-4, 4), f.y - 2, rand(-8, 8), rand(-55, -20), pick(['#ffd24a', '#ff8a1e', '#d8401a']), rand(0.2, 0.45), rand(2, 4), 0);
+    }
+    this.fires = this.fires.filter(f => f.life > 0);
+    for (const k of ['enemies', 'props', 'bullets', 'grenades', 'bombs', 'strikes', 'pending']) this[k] = this[k].filter(o => !o.dead);
+
+    // هلیکوپتر نجات
+    const c = this.chopper;
+    if (c) {
+      c.x += (c.targetX - c.x) * dt * 1.4;
+      if (this.state === 'play' && !p.dead && overlap({ x: c.x - 8, y: c.y + 20, w: 16, h: 90 }, p)) { this.state = 'escape'; this.endT = 0; Sound.play('win'); }
+    }
+    if (this.state === 'escape') {
+      this.endT += dt; c.targetX += 130 * dt; c.y -= 40 * dt;
+      p.x = c.x - p.w / 2; p.y = c.y + 50; p.vx = p.vy = 0; p.climbing = true; p.invul = 0;
+      if (Math.random() < 0.2) this.explode(this.camX + rand(0, D.viewW), rand(14, 19) * D.TILE, rand(24, 48), true);
+      if (this.endT > 3.2) { this.state = 'win'; this.stateT = 0; }
+    }
+
+    // دوربین
+    if (!p.dead && this.state === 'play') {
+      const tx = p.cx - D.viewW * 0.45 + p.dir * 36, ty = p.cy - D.VIEW_H * 0.55;
+      this.camX += (tx - this.camX) * Math.min(1, dt * 9);
+      this.camY += (ty - this.camY) * Math.min(1, dt * 8);
+    }
+    this.camX = clamp(this.camX, 0, this.world.w * D.TILE - D.viewW);
+    this.camY = clamp(this.camY, -16, this.world.h * D.TILE - D.VIEW_H);
+    this.shakeAmt = Math.max(0, this.shakeAmt - dt * 18);
+  }
+
+  updateParticles(dt) {
+    for (const q of this.particles) {
+      q.life -= dt;
+      if (q.flash || q.muzzle || q.ring) continue;
+      q.vy += q.grav * dt; q.x += q.vx * dt; q.y += q.vy * dt;
+      if (q.grav > 300 && this.world.solidAt(q.x, q.y)) {
+        if (q.blood) { this.world.stain(q.x, q.y, q.color); q.life = 0; continue; }
+        const side = !this.world.solidAt(q.x - q.vx * dt, q.y);
+        if (side) { q.x -= q.vx * dt; q.vx *= -0.35; }
+        else { q.y -= q.vy * dt; q.vy = q.vy > 70 ? -q.vy * 0.35 : 0; q.vx *= 0.6; if (!q.vy) { q.vx = 0; q.grav = 0; } }
+      }
+    }
+    this.particles = this.particles.filter(q => q.life > 0);
+  }
+
+  draw(g) {
+    const sx = Math.round(rand(-this.shakeAmt, this.shakeAmt) * 0.7), sy = Math.round(rand(-this.shakeAmt, this.shakeAmt) * 0.7);
+    const cx = Math.round(this.camX) + sx, cy = Math.round(this.camY) + sy;
+    Render.background(g, cx, cy);
+    g.save();
+    g.translate(-cx, -cy);
+    Render.terrain(g, this.world, cx, cy);
+    Render.decor(g, this.world, this.level.decor, cx);
+    for (const c of this.corpses) {
+      g.save(); g.translate(Math.round(c.cx), Math.round(c.lying ? c.y + c.h - 7 : c.cy)); g.scale(c.dir, 1); g.rotate(c.angle * c.dir);
+      if (c.burnt) g.filter = 'brightness(.28)';
+      g.drawImage(Sprites.man(c.kind, 'fall'), -18, -20); g.restore();
+    }
+    const vis = o => o.x < cx + D.viewW + 40 && o.x + (o.w || 0) > cx - 40;
+    for (const o of this.props) if (vis(o)) o.draw(g, this.time);
+    for (const e of this.enemies) if (vis(e) && (e !== this.boss || e.active)) e.draw(g, this.time);
+    if (this.chopper) this.drawChopper(g);
+    this.player.draw(g);
+    for (const b of this.bullets) b.draw(g);
+    for (const n of this.grenades) n.draw(g);
+    if (this.spear) {
+      const s = this.spear;
+      g.save(); g.translate(s.x, s.y); g.rotate(s.back ? this.time * 24 : Math.atan2(s.vy, s.vx));
+      g.fillStyle = '#6a6e78'; g.fillRect(-14, -1, 28, 2); g.fillStyle = '#e8f4fa'; g.fillRect(12, -2, 7, 4); g.fillRect(-19, -2, 7, 4); g.fillStyle = '#2f9a92'; g.fillRect(-2, -2, 5, 4);
+      g.restore();
+    }
+    for (const m of this.mines) {
+      g.fillStyle = '#4a4e58'; g.fillRect(m.x - 5, m.y - 1, 10, 4);
+      g.fillStyle = m.pull !== undefined || (this.time * 3 | 0) % 2 ? '#ff7a1e' : '#2f9a92'; g.fillRect(m.x - 1, m.y - 3, 3, 3);
+      if (m.pull !== undefined) { g.strokeStyle = 'rgba(80,220,210,.6)'; g.lineWidth = 1; g.beginPath(); g.arc(m.x, m.y, 80 * ((m.pull * 3) % 1), 0, 6.3); g.stroke(); }
+    }
+    // نشانه‌گذاری دشمن‌ها (حالت شکار، دید ویژه، حس شکارچی)
+    const pl = this.player;
+    if (pl.huntT > 0 || pl.senseT > 0 || pl.hero === 'giso') for (const e of this.enemies) {
+      if (e.dead || (e === this.boss && !e.active) || (pl.hero === 'giso' && Math.hypot(e.cx - pl.cx, e.cy - pl.cy) > 150)) continue;
+      g.strokeStyle = '#ff7a2a'; g.lineWidth = 1; g.strokeRect(Math.round(e.x) - 2.5, Math.round(e.y) - 4.5, e.w + 5, e.h + 6);
+    }
+    for (const b of this.bolts) for (const [col, wd] of [['#3fb8ff', 4], ['#f0fcff', 1.5]]) {
+      g.strokeStyle = b.color && wd > 2 ? b.color : col; g.lineWidth = wd; g.beginPath(); g.moveTo(...b.points[0]);
+      for (let i = 1; i < b.points.length; i++) {
+        const [ax, ay] = b.points[i - 1], [bx, by] = b.points[i];
+        for (let k = 1; k < 5; k++) g.lineTo(ax + (bx - ax) * k / 5 + rand(-5, 5), ay + (by - ay) * k / 5 + rand(-5, 5));
+        g.lineTo(bx, by);
+      }
+      g.stroke();
+    }
+    for (const b of this.bombs) { g.fillStyle = '#1b1b1f'; g.fillRect(b.x - 3, b.y - 4, 6, 8); g.fillStyle = '#e0392b'; g.fillRect(b.x - 3, b.y - 6, 6, 2); }
+    for (const q of this.particles) {
+      if (q.muzzle) {
+        const z = q.size, d = q.dir;
+        g.fillStyle = q.col || '#ff9a1e'; g.fillRect(q.x - z / 2, q.y - z / 2, z, z);
+        g.fillRect(d > 0 ? q.x : q.x - z * 2, q.y - 1, z * 2, 3); g.fillRect(q.x - 1, q.y - z, 2, z * 2);
+        g.fillStyle = q.col ? '#eafdff' : '#fff6c0'; g.fillRect(q.x - z / 4, q.y - z / 4, z / 2 + 1, z / 2 + 1);
+        continue;
+      }
+      if (q.ring) {
+        const k = q.life / q.max;
+        g.strokeStyle = `rgba(255,240,200,${k})`; g.lineWidth = 1 + k * 3;
+        g.beginPath(); g.arc(q.x, q.y, q.r * (1 - k * 0.8), 0, 6.3); g.stroke(); continue;
+      }
+      if (q.flash) { g.fillStyle = 'rgba(255,250,220,.85)'; g.beginPath(); g.arc(q.x, q.y, q.r, 0, 6.3); g.fill(); continue; }
+      g.fillStyle = q.color;
+      const s = q.grav === 40 ? q.size * (q.life / q.max) + 1 : q.size;
+      g.fillRect(Math.round(q.x - s / 2), Math.round(q.y - s / 2), Math.ceil(s), Math.ceil(s));
+    }
+    g.restore();
+    if (this.slowT > 0) { g.fillStyle = 'rgba(90,60,200,.18)'; g.fillRect(0, 0, D.viewW, D.VIEW_H); }
+    // باران از دهکدهٔ دشمن به بعد، کم‌کم شدید می‌شود
+    Render.rain(g, clamp((cx + D.viewW / 2 - 126 * D.TILE) / (14 * D.TILE), 0, 1), this.time, cx);
+    if (!['title', 'heroes', 'update'].includes(this.state)) Render.hud(g, this);
+    this.overlay(g);
+  }
+
+  drawChopper(g) {
+    const c = this.chopper, x = Math.round(c.x), y = Math.round(c.y);
+    const r = (a, b, w, h, col) => { g.fillStyle = col; g.fillRect(x + a, y + b, w, h); };
+    const spin = Math.abs(Math.sin(this.time * 30)) * 40 + 8;
+    r(-spin, -16, spin * 2, 2, '#e8ecf0'); r(-2, -15, 4, 7, '#2d3138');
+    r(-26, -8, 46, 22, '#19807a'); r(-26, -8, 46, 4, '#27b3a8'); r(-34, -2, 8, 14, '#19807a');
+    r(-32, 0, 14, 8, '#bfeefc'); r(20, -2, 28, 6, '#146660'); r(44, -12, 6, 18, '#19807a');
+    r(-22, 18, 38, 3, '#23262b');
+    r(-6, 14, 2, 96, '#c9a05a'); r(5, 14, 2, 96, '#c9a05a');
+    for (let i = 20; i < 110; i += 8) r(-4, i, 9, 2, '#e8c47a');
+  }
+
+  overlay(g) {
+    const W = D.viewW, H = D.VIEW_H, mid = W / 2;
+    const dim = a => { g.fillStyle = `rgba(5,10,16,${a})`; g.fillRect(0, 0, W, H); };
+    if (['title', 'heroes', 'update', 'pause'].includes(this.state)) Menu.draw(g, this);
+    else if (this.state === 'over') {
+      dim(0.75);
+      Render.text(g, 'ماموریت شکست خورد', mid, 90, 20, '#ff6a5a');
+      Render.text(g, `امتیاز: ${this.score}`, mid, 124, 12, '#fff');
+      Render.text(g, 'برای برگشت به منو لمس کن', mid, 165, 12, '#ffe14a');
+    } else if (this.state === 'win') {
+      dim(0.7);
+      Render.text(g, 'منطقه آزاد شد!', mid, 60, 24, '#ffe14a');
+      const m = Math.floor(this.elapsed / 60), s = String(Math.floor(this.elapsed % 60)).padStart(2, '0');
+      [`امتیاز: ${this.score}`, `دشمنان: ${this.kills}`, `اسیران آزادشده: ${this.rescued} از ${this.totalCages}`, `زمان: ${m}:${s}`]
+        .forEach((t, i) => Render.text(g, t, mid, 100 + i * 20, 12, '#fff'));
+      Render.text(g, 'برای برگشت به منو لمس کن', mid, 200, 12, '#8fe0ff');
+    }
+  }
+}
+
+function goFullscreen() {
+  if (!Input.usingTouch) return;
+  const el = document.documentElement;
+  try {
+    const p = el.requestFullscreen && el.requestFullscreen();
+    if (p) p.then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {})).catch(() => {});
+  } catch (_) { /* روی بعضی گوشی‌ها در دسترس نیست */ }
+}
+
+(function main() {
+  const canvas = document.getElementById('game');
+  const g = canvas.getContext('2d');
+  let portrait = false;
+  function resize() {
+    const w = window.innerWidth || 800, h = window.innerHeight || 450;
+    portrait = h > w * 1.05;
+    D.viewW = Math.round(clamp(D.VIEW_H * w / h, 320, 560));
+    canvas.width = D.viewW; canvas.height = D.VIEW_H;
+    g.imageSmoothingEnabled = false;
+  }
+  window.addEventListener('resize', resize);
+  resize();
+  Input.attach(canvas);
+  Render.init();
+  const game = new Game();
+  window.__game = game;   // برای تست خودکار
+  let booted = false;
+  let last = performance.now(), acc = 0;
+  function frame(now) {
+    acc += Math.min(0.1, (now - last) / 1000); last = now;
+    if (portrait) {
+      acc = 0;
+      // در حالت عمودی بازی متوقف می‌شود
+      canvas.width = 240; canvas.height = Math.round(240 * window.innerHeight / window.innerWidth);
+      g.fillStyle = '#0b1218'; g.fillRect(0, 0, canvas.width, canvas.height);
+      Render.text(g, '⟳ گوشی را افقی بگیر', 120, canvas.height / 2, 16, '#ffe14a');
+    } else {
+      if (canvas.width !== D.viewW) resize();
+      while (acc >= D.STEP) {
+        Input.update(); game.update(D.STEP); Input.consume(); acc -= D.STEP;
+      }
+      g.imageSmoothingEnabled = false;
+      game.draw(g);
+    }
+    // به اندروید خبر می‌دهیم نسخه سالم بالا آمد (وگرنه به نسخهٔ قبلی برمی‌گردد)
+    if (!booted) { booted = true; if (window.DeltaNative) window.DeltaNative.ready(); }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();

@@ -17,7 +17,7 @@ html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#
 'use strict';
 /* هسته: ثابت‌ها و توابع کمکی مشترک */
 const D = {
-  VERSION: 17,           // با هر انتشار آپدیت یک واحد زیاد شود
+  VERSION: 19,           // با هر انتشار آپدیت یک واحد زیاد شود
   TILE: 16,
   VIEW_H: 240,          // ارتفاع منطقی صفحه به پیکسل
   viewW: 427,           // با نسبت صفحهٔ گوشی تنظیم می‌شود
@@ -242,18 +242,18 @@ const Sprites = (() => {
   }
 
   const LOOKS = {
-    raad:   { skin: '#e8ac7c', shade: '#b97a52', hair: '#241710', vest: '#4a7a3a', vestD: '#31552a', pants: '#5a5236', band: '#f2c230', stubble: true },
+    raad:   { skin: '#e8ac7c', shade: '#b97a52', hair: '#241710', vest: '#4a7a3a', vestD: '#31552a', pants: '#5a5236', band: '#c8281e', stubble: true },
     kooh:   { skin: '#a9714a', shade: '#7d4e30', hair: '#3a2314', vest: '#8a6436', vestD: '#5e4222', pants: '#33455c', beard: true, bald: true, scar: true, wide: 2 },
     shoale: { skin: '#f2c59c', shade: '#c9916a', hair: '#d4481c', vest: '#b8472a', vestD: '#7d2c18', pants: '#34343e', goggles: true, long: true, tank: '#e0aa22' },
     tir:    { skin: '#dc9e70', shade: '#aa7048', hair: '#8c8c8c', vest: '#34587a', vestD: '#223b54', pants: '#3d4a30', cap: '#2a486a', mustache: true, wide: 1 },
     sayeh:  { skin: '#d9a47e', shade: '#a87454', hair: '#e9eef2', vest: '#3b3150', vestD: '#251e36', pants: '#26222f', scarf: '#17b3a4', long: true },
     oghab:  { skin: '#c68c60', shade: '#96623e', hair: '#4a3018', vest: '#6c7246', vestD: '#484e2c', pants: '#4c452e', hat: '#8a7d4c', paint: '#3f5a2a' },
-    nila:   { skin: '#d89a74', shade: '#a86c4c', hair: '#8a3fb0', vest: '#e0701c', vestD: '#a84c0e', pants: '#2c3c4c', long: true },
+    nila:   { skin: '#d89a74', shade: '#a86c4c', hair: '#8a3fb0', vest: '#e8e8e8', vestD: '#b0b0b0', pants: '#5a5a60', bald: true },
     poolad: { skin: '#8a5a3c', shade: '#644028', hair: '#222', vest: '#7c8894', vestD: '#535e6a', pants: '#3a3a40', beard: true, helmet: '#e8b020', wide: 2 },
     meh:    { skin: '#e4b48c', shade: '#b4845c', hair: '#1c2428', vest: '#2f5a58', vestD: '#1e3c3c', pants: '#22302e', halfmask: '#8aa8a4' },
     azar:   { skin: '#c8906a', shade: '#98644a', hair: '#bfe8ff', vest: '#2c2c3a', vestD: '#1a1a26', pants: '#3c3418', band: '#3fd0ff', stubble: true },
     hunter:  { skin: '#b9805a', shade: '#8a5a3c', hair: '#2a2a32', vest: '#1f6262', vestD: '#4e5862', pants: '#3a4450', halfmask: '#5a646e', thermal: true, rag: '#35807a', pauldron: '#b07a3a', noPack: true },
-    ahangar: { skin: '#e8b020', shade: '#a87810', hair: '#b3241c', vest: '#b3241c', vestD: '#7a1410', pants: '#b3241c', bald: true, wide: 2, noPack: true, arc: '#9fe8ff', metalSuit: true, gold: '#e8b020', red: '#c8281e', boots: '#a81c22', bootTrim: '#e8b020' },
+    ahangar: { skin: '#c0c8d0', shade: '#8a9098', hair: '#1a1a1a', vest: '#2a2a30', vestD: '#1a1a20', pants: '#2a2a30', bald: true, wide: 2, noPack: true, metalSuit: true, gold: '#c0c8d0', red: '#4a4a50', boots: '#1a1a20', bootTrim: '#c0c8d0' },
     jasem:   { skin: '#c88a62', shade: '#985f40', hair: '#1c120c', vest: '#8a1f34', vestD: '#6a1426', pants: '#6a1426', bald: true, mustache: true, shirt: '#f2d04a', wide: 1, noPack: true },
     ismail:  { skin: '#c8906a', shade: '#98644a', hair: '#2a1a10', vest: '#2c3c78', vestD: '#2e8a4a', pants: '#1c1c22', mustache: true, felt: '#6a4a30', noPack: true },
     giso:    { skin: '#e0a87c', shade: '#ae7a54', hair: '#14100e', vest: '#6a7a34', vestD: '#4a5622', pants: '#3c3426', long: true, band: '#25c4b4', cuff: '#c8783a', noPack: true },
@@ -280,7 +280,6 @@ const Sprites = (() => {
 
   // بدن رو به راست، بوم ۴۰×۳۴؛ کف پا پایین بوم و وسط بدن x=18
   function man(kind, pose) {
-    if (kind === 'asman' || kind === 'ahangar') return hdMan(kind, pose);
     return get(`man:${kind}:${pose}`, 40, 34, r => {
       const L = LOOKS[kind], wd = L.wide || 0;
       const [bx, bl, fx, fl] = POSES[pose];
@@ -392,15 +391,15 @@ const Sprites = (() => {
       if (L.helmet) { r(13, 2 + y, 13, 5, L.helmet); r(15, 1 + y, 9, 1, L.helmet); r(14, 3 + y, 7, 1, tint(L.helmet, 0.3)); r(13, 6 + y, 13, 1, tint(L.helmet, -0.4)); }
       if (L.hat) { r(11, 5 + y, 17, 2, L.hat); r(15, 1 + y, 9, 4, L.hat); r(15, 4 + y, 9, 1, '#463e22'); r(16, 1 + y, 5, 1, tint(L.hat, 0.25)); }
       if (L.scarf) { r(15, 11 + y, 11, 3, L.scarf); r(10, 13 + y, 7, 2, L.scarf); r(7, 15 + y, 5, 2, tint(L.scarf, -0.25)); r(18, 10 + y, 8, 1, L.scarf); }
-      if (kind === 'ahangar') {                        // کلاه‌خود آیرون‌من: قرمز با صورت‌پوش طلایی و شکاف چشم‌های روشن
-        const R = '#c8281e', RD = '#8a1410', RL = '#f0563e', G = '#e8b020', GD = '#a87810', GL = '#ffd860';
+      if (kind === 'ahangar') {                        // کلاه‌خود ترمیناتور: نقره‌ای/فلزی با چشم‌های قرمز
+        const R = '#4a4a52', RD = '#2a2a30', RL = '#7a7a82', G = '#c0c8d0', GD = '#8a9098', GL = '#e0e8f0';
         r(13, 2 + y, 13, 11, R);
         r(13, 2 + y, 13, 1, RL); r(13, 3 + y, 2, 7, RL); r(23, 4 + y, 3, 8, RD);
         r(13, 11 + y, 13, 2, RD);
         r(19, 4 + y, 6, 8, G); r(19, 4 + y, 6, 1, GL); r(19, 11 + y, 6, 1, GD);   // صورت‌پوش طلایی تنها جلوی صورت
         r(18, 5 + y, 1, 7, GD);
         r(20, 5 + y, 5, 2, '#2a1008');                                // نوار تیرهٔ چشم
-        r(20, 6 + y, 2, 1, '#dff8ff'); r(23, 6 + y, 2, 1, '#dff8ff');
+        r(20, 6 + y, 2, 1, '#ff2020'); r(23, 6 + y, 2, 1, '#ff2020');
         r(20, 5 + y, 2, 1, '#5a2a12'); r(23, 5 + y, 2, 1, '#5a2a12');
         r(20, 7 + y, 5, 2, G); r(20, 7 + y, 5, 1, '#c8961a');          // گونه
         r(21, 9 + y, 4, 1, '#7a5208'); r(22, 9 + y, 2, 1, '#2b0f08');   // دهان باریک
@@ -429,7 +428,6 @@ const Sprites = (() => {
 
   // دست جلو و سلاح (درشت و کلفت)؛ نقطهٔ شانه (۸،۸) است
   function arm(kind) {
-    if (kind === 'asman' || kind === 'ahangar') return hdArm(kind);
     return get('arm:' + kind, 48, 22, r => {
       const L = LOOKS[kind];
       const hand = (x, y) => { r(x, y, 5, 5, L.skin); r(x, y, 5, 1, tint(L.skin, 0.25)); r(x, y + 4, 5, 1, L.shade); r(x + 2, y + 1, 1, 3, L.shade); };
@@ -449,15 +447,15 @@ const Sprites = (() => {
         case 'meh': armBase(); hand(14, 11); metal(19, 12, 4, 3, '#4a2c18'); metal(23, 12, 11, 3, '#d8e4ec'); r(34, 13, 2, 1, '#fff'); break;
         case 'azar': armBase(); metal(9, 9, 15, 6, '#46405a'); metal(24, 10, 13, 3, '#8a86a0'); for (let i = 0; i < 3; i++) r(25 + i * 4, 8, 2, 7, '#3fd0ff'); r(37, 9, 3, 5, '#e8faff'); hand(13, 12); break;
         case 'hunter': armBase(); metal(7, 10, 6, 5, '#b07a3a'); metal(3, 12, 30, 2, '#6a6e78'); metal(33, 11, 6, 4, '#dce8ee'); r(39, 12, 4, 2, '#dce8ee'); metal(0, 11, 4, 4, '#dce8ee'); r(18, 11, 3, 4, '#2f9a92'); hand(13, 11); break;
-        case 'ahangar': {                                // زره قرمز/طلایی؛ شلیک از کف دست باز
-          const R = '#c8281e', RD = '#8a1410', RL = '#f0563e', G = '#e8b020', GD = '#a87810', GL = '#ffd860';
+        case 'ahangar': {                                // زره نقره‌ای/فلزی؛ شلیک از کف دست باز
+          const R = '#4a4a52', RD = '#2a2a30', RL = '#7a7a82', G = '#c0c8d0', GD = '#8a9098', GL = '#e0e8f0';
           metal(4, 5, 8, 9, G); r(4, 5, 8, 1, GL); r(4, 13, 8, 1, GD); r(9, 7, 1, 6, '#fff0b0');
           metal(12, 6, 11, 7, R); r(12, 6, 11, 1, RL); r(12, 12, 11, 1, RD); r(16, 7, 1, 5, RD);
           metal(23, 6, 4, 7, G); r(23, 6, 4, 1, GL); r(24, 8, 1, 3, GD);
           metal(27, 6, 10, 7, R); r(27, 6, 10, 1, RL); r(27, 12, 10, 1, RD); r(30, 7, 1, 5, RD);
           metal(37, 5, 6, 9, G); r(37, 5, 6, 1, GL); r(37, 13, 6, 1, GD);
           r(43, 6, 5, 8, R); r(43, 6, 5, 1, RL); r(43, 13, 5, 1, RD);
-          r(44, 8, 4, 5, '#d8fbff'); r(45, 9, 2, 3, '#7fe0ff'); r(45, 9, 1, 1, '#fff');
+          r(44, 8, 4, 5, '#ff4040'); r(45, 9, 2, 3, '#ff2020'); r(45, 9, 1, 1, '#fff');
           r(42, 8, 1, 1, '#bff6ff'); r(42, 12, 1, 1, '#bff6ff');
           break;
         }
@@ -497,7 +495,7 @@ const Sprites = (() => {
   const HD = {
     asman: { suit: '#2a4ec4', suitD: '#1a307c', suitL: '#4f74e8', cape: '#c3232a', capeD: '#84141a', gold: '#e8b020', goldL: '#ffd860', goldD: '#a87810',
              skin: '#e8b48c', skinD: '#c48c62', skinDD: '#9a6644', hair: '#e6c76a', hairL: '#f8e7a6', hairD: '#b68f34', boot: '#b81f26', glove: '#c3232a' },
-    ahangar: { red: '#c8281e', redL: '#f0563e', redD: '#87130f', gold: '#e8b020', goldL: '#ffd860', goldD: '#a87810', eye: '#bff6ff', arc: '#8fe8ff', dark: '#2a1008' },
+    ahangar: { red: '#4a4a52', redL: '#7a7a82', redD: '#2a2a30', gold: '#c0c8d0', goldL: '#e0e8f0', goldD: '#8a9098', eye: '#ff2020', arc: '#8fe8ff', dark: '#1a1a20' },
   };
 
   function hdMan(kind, pose) {
@@ -613,7 +611,7 @@ const Sprites = (() => {
         poly(g, [[16.0, 3.6], [18.2, 2.6], [20.2, 3.1], [18.4, 3.4], [17.0, 4.0]], C.hairL);
         limb(g, [[15.2, 5.6], [15.4, 7.2]], 0.5, C.hairD);
       } else {
-        /* کلاه‌خود آیرون‌من */
+        /* کلاه‌خود ترمیناتور */
         const helm = [[14.5, 6.6], [14.9, 3.6], [16.4, 2.3], [18.4, 1.9], [20.3, 2.6], [21.4, 4.2], [21.7, 6.6], [21.2, 9.2], [19.4, 10.6], [17.0, 10.3], [15.0, 9.0]];
         poly(g, helm, C.red);
         g.save(); cv(g, helm); g.clip();
@@ -1334,13 +1332,13 @@ class Flag {
 /* قهرمان‌ها: هر کدام سلاح، لگد، مهارت ویژه و ویژگی خودش را دارد.
    recoil = سرعت پرتاب به عقب با هر شلیک، kick = عقب‌رفتن تصویر سلاح */
 const HEROES = {
-  raad:   { name: 'رعد',   gun: 'مسلسل',       trait: 'تیرانداز سریع',     sp: 'نارنجک',      rate: 0.1,  special: 'grenade',   ammo: 3, speed: 156, recoil: 26,  kick: 3, shake: 1.2 },
+  raad:   { name: 'رامبو',   gun: 'مسلسل',       trait: 'تیرانداز سریع',     sp: 'نارنجک',      rate: 0.1,  special: 'grenade',   ammo: 3, speed: 156, recoil: 26,  kick: 3, shake: 1.2 },
   kooh:   { name: 'کوه',   gun: 'ساچمه‌ای',     trait: 'مشت سنگ‌شکن',       sp: 'دینامیت',     rate: 0.55, special: 'dynamite',  ammo: 3, speed: 128, recoil: 170, kick: 7, shake: 4 },
   shoale: { name: 'شعله',  gun: 'شعله‌افکن',    trait: 'پرواز با جت‌پک',     sp: 'بمب آتش‌زا',  rate: 0.04, special: 'firebomb',  ammo: 3, speed: 144, recoil: 5,   kick: 1, shake: 0.4 },
   tir:    { name: 'تیر',   gun: 'بازوکا',       trait: 'لگد شدید',          sp: 'حملهٔ هوایی', rate: 0.8,  special: 'airstrike', ammo: 2, speed: 132, recoil: 230, kick: 9, shake: 4 },
   sayeh:  { name: 'تیغه',  gun: 'شمشیر',        trait: 'پرش دوتایی',        sp: 'یورش',        rate: 0.24, special: 'dash',      ammo: 4, speed: 168, recoil: 0,   kick: 0, shake: 0.5 },
   oghab:  { name: 'عقاب',  gun: 'تک‌تیر',       trait: 'تیر نفوذی',         sp: 'نارنجک',      rate: 0.75, special: 'grenade',   ammo: 3, speed: 138, recoil: 140, kick: 8, shake: 3 },
-  nila:   { name: 'نیلا',  gun: 'دو تپانچه',    trait: 'شلیک پشت‌سرهم',     sp: 'کند کردن زمان', rate: 0.08, special: 'slow',    ammo: 2, speed: 162, recoil: 8,   kick: 3, shake: 0.8 },
+  nila:   { name: 'دای-هارد',  gun: 'دو تپانچه',    trait: 'شلیک پشت‌سرهم',     sp: 'کند کردن زمان', rate: 0.08, special: 'slow',    ammo: 2, speed: 162, recoil: 8,   kick: 3, shake: 0.8 },
   poolad: { name: 'پولاد', gun: 'گوی انرژی',    trait: 'گوی کمانه‌کننده',    sp: 'سپر انرژی',   rate: 0.4,  special: 'shield',    ammo: 2, speed: 130, recoil: 70,  kick: 5, shake: 2 },
   meh:    { name: 'مه',    gun: 'خنجر پرتابی',  trait: 'بی‌صدا',             sp: 'نامرئی شدن',  rate: 0.2,  special: 'cloak',     ammo: 2, speed: 164, recoil: 0,   kick: 2, shake: 0 },
   azar:   { name: 'آذرخش', gun: 'تفنگ صاعقه',   trait: 'برق زنجیره‌ای',      sp: 'موج ضربه',    rate: 0.35, special: 'shock',     ammo: 3, speed: 148, recoil: 30,  kick: 4, shake: 2 },
@@ -1555,7 +1553,6 @@ class Player extends Body {
     }
     const pose = poseOf(this, this.anim, this.climbing, this.wall, this.landT);
     g.save();
-    if (this.hero === 'asman' || this.hero === 'ahangar') g.imageSmoothingEnabled = true;
     if (this.cloakT > 0) g.globalAlpha = 0.3;
     g.translate(Math.round(this.cx), Math.round(this.y + this.h));
     g.scale(dir, 1);
@@ -1620,7 +1617,7 @@ class Player extends Body {
    move: تغییر حرکت قبل از فیزیک   act: دکمه‌ها بعد از فیزیک   labels: نام دکمه‌ها */
 Object.assign(HEROES, {
   hunter:  { name: 'جنگجوی سایه', gun: 'نیزهٔ دوسر', trait: 'پرتاب و بازگشت', sp: 'حالت شکار', speed: 160, ammo: 0, hp: 1, kit: true, labels: { s1: 'جهش', s2: 'ابزار' } },
-  ahangar: { name: 'آیرون‌من', gun: 'پرتو کف دست‌ها', trait: 'پرواز و زره', sp: 'موشک شانه', speed: 122, ammo: 0, hp: 3, kit: true, energy: true, labels: { s1: 'سپر' } },
+  ahangar: { name: 'ترمیناتور', gun: 'پرتو کف دست‌ها', trait: 'زره و پرواز', sp: 'موشک شانه', speed: 122, ammo: 0, hp: 3, kit: true, energy: true, labels: { s1: 'سپر' } },
   jasem:   { name: 'جاسم', gun: 'دو تپانچه', trait: 'دقیق و سریع', sp: 'تمرکز', speed: 164, ammo: 0, hp: 1, kit: true, mag: 14, labels: { s1: 'جاخالی' } },
   ismail:  { name: 'اسماعیل', gun: 'داس و قداره', trait: 'چابک و بی‌صدا', sp: 'شکار زنجیره‌ای', speed: 170, ammo: 0, hp: 1, kit: true, knives: 8, labels: { s1: 'سُر', s2: 'خنجر' } },
   giso:    { name: 'گیسو', gun: 'قداره و گرز', trait: 'سپر و شربت', sp: 'نَفَس پهلوان', speed: 138, ammo: 0, hp: 3, kit: true, labels: { s1: 'سپر', s2: 'شربت' } },
@@ -1698,7 +1695,7 @@ const KITS = {
     },
   },
 
-  /* ───── آیرون‌من ───── */
+  /* ───── ترمیناتور ───── */
   ahangar: {
     move(p, game, dt) {
       const I = Input.state;
@@ -2277,7 +2274,6 @@ const Render = (() => {
   // قهرمان کامل (بدن + سلاح) با کف پا در (x, y)
   function hero(g, id, x, y, s) {
     g.save(); g.translate(x, y); g.scale(s, s);
-    if (id === 'asman' || id === 'ahangar') g.imageSmoothingEnabled = true;
     g.drawImage(Sprites.man(id, 'idle0'), -18, -33, 40, 34);
     g.drawImage(Sprites.arm(id), -10, -22, 39, 18);
     g.restore();
