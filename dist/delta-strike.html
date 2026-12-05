@@ -253,7 +253,7 @@ const Sprites = (() => {
     meh:    { skin: '#e4b48c', shade: '#b4845c', hair: '#1c2428', vest: '#2f5a58', vestD: '#1e3c3c', pants: '#22302e', halfmask: '#8aa8a4' },
     azar:   { skin: '#c8906a', shade: '#98644a', hair: '#bfe8ff', vest: '#2c2c3a', vestD: '#1a1a26', pants: '#3c3418', band: '#3fd0ff', stubble: true },
     hunter:  { skin: '#b9805a', shade: '#8a5a3c', hair: '#2a2a32', vest: '#1f6262', vestD: '#4e5862', pants: '#3a4450', halfmask: '#5a646e', thermal: true, rag: '#35807a', pauldron: '#b07a3a', noPack: true },
-    ahangar: { skin: '#c0c8d0', shade: '#8a9098', hair: '#1a1a1a', vest: '#2a2a30', vestD: '#1a1a20', pants: '#2a2a30', bald: true, wide: 2, noPack: true, metalSuit: true, gold: '#c0c8d0', red: '#4a4a50', boots: '#1a1a20', bootTrim: '#c0c8d0' },
+    ahangar: { skin: '#c0c8d0', shade: '#8a9098', hair: '#1a1a1a', vest: '#1a1a1a', vestD: '#0a0a0a', pants: '#2a2a30', bald: true, wide: 2, noPack: true, metalSuit: false, gold: '#c0c8d0', red: '#4a4a50', boots: '#1a1a20', bootTrim: '#c0c8d0' },
     jasem:   { skin: '#c88a62', shade: '#985f40', hair: '#1c120c', vest: '#8a1f34', vestD: '#6a1426', pants: '#6a1426', bald: true, mustache: true, shirt: '#f2d04a', wide: 1, noPack: true },
     ismail:  { skin: '#c8906a', shade: '#98644a', hair: '#2a1a10', vest: '#2c3c78', vestD: '#2e8a4a', pants: '#1c1c22', mustache: true, felt: '#6a4a30', noPack: true },
     giso:    { skin: '#e0a87c', shade: '#ae7a54', hair: '#14100e', vest: '#6a7a34', vestD: '#4a5622', pants: '#3c3426', long: true, band: '#25c4b4', cuff: '#c8783a', noPack: true },
@@ -391,23 +391,32 @@ const Sprites = (() => {
       if (L.helmet) { r(13, 2 + y, 13, 5, L.helmet); r(15, 1 + y, 9, 1, L.helmet); r(14, 3 + y, 7, 1, tint(L.helmet, 0.3)); r(13, 6 + y, 13, 1, tint(L.helmet, -0.4)); }
       if (L.hat) { r(11, 5 + y, 17, 2, L.hat); r(15, 1 + y, 9, 4, L.hat); r(15, 4 + y, 9, 1, '#463e22'); r(16, 1 + y, 5, 1, tint(L.hat, 0.25)); }
       if (L.scarf) { r(15, 11 + y, 11, 3, L.scarf); r(10, 13 + y, 7, 2, L.scarf); r(7, 15 + y, 5, 2, tint(L.scarf, -0.25)); r(18, 10 + y, 8, 1, L.scarf); }
-      if (kind === 'ahangar') {                        // کلاه‌خود ترمیناتور: نقره‌ای/فلزی با چشم‌های قرمز
-        const R = '#4a4a52', RD = '#2a2a30', RL = '#7a7a82', G = '#c0c8d0', GD = '#8a9098', GL = '#e0e8f0';
-        r(13, 2 + y, 13, 11, R);
-        r(13, 2 + y, 13, 1, RL); r(13, 3 + y, 2, 7, RL); r(23, 4 + y, 3, 8, RD);
-        r(13, 11 + y, 13, 2, RD);
-        r(19, 4 + y, 6, 8, G); r(19, 4 + y, 6, 1, GL); r(19, 11 + y, 6, 1, GD);   // صورت‌پوش طلایی تنها جلوی صورت
-        r(18, 5 + y, 1, 7, GD);
-        r(20, 5 + y, 5, 2, '#2a1008');                                // نوار تیرهٔ چشم
-        r(20, 6 + y, 2, 1, '#ff2020'); r(23, 6 + y, 2, 1, '#ff2020');
-        r(20, 5 + y, 2, 1, '#5a2a12'); r(23, 5 + y, 2, 1, '#5a2a12');
-        r(20, 7 + y, 5, 2, G); r(20, 7 + y, 5, 1, '#c8961a');          // گونه
-        r(21, 9 + y, 4, 1, '#7a5208'); r(22, 9 + y, 2, 1, '#2b0f08');   // دهان باریک
-        r(20, 10 + y, 5, 1, GD); r(21, 11 + y, 4, 1, '#7a5208');       // چانه
-        r(14, 7 + y, 2, 2, G); r(14, 7 + y, 1, 1, '#5a3a08'); r(13, 7 + y, 1, 2, GD);
-        r(19, 2 + y, 3, 2, R); r(19, 2 + y, 3, 1, RL);
-        r(16, 4 + y, 1, 8, GD); r(24, 5 + y, 1, 6, GD);
-        r(20, 13 + y, 5, 1, '#5a0c08');
+      if (kind === 'ahangar') {                        // جمجمهٔ فلزی ترمیناتور: کروم/نقره‌ای با چشم‌های قرمز درخشان
+        const S = '#c0c8d0', SL = '#e0e8f0', SD = '#8a9098', D = '#2a2a30', E = '#ff2020', EL = '#ff6060';
+        // جمجمهٔ کروم
+        r(13, 2 + y, 13, 11, S);
+        r(13, 2 + y, 13, 1, SL); r(14, 2 + y, 9, 1, SL); r(13, 3 + y, 3, 8, SL);   // روشنایی بالا/چپ
+        r(23, 3 + y, 3, 9, SD); r(20, 11 + y, 6, 2, SD); r(13, 12 + y, 13, 1, D);  // سایه راست/پایین
+        r(14, 3 + y, 1, 6, SD); r(24, 4 + y, 2, 7, D);
+        // حفره‌های چشم (تیره)
+        r(15, 5 + y, 5, 3, D); r(21, 5 + y, 5, 3, D);
+        r(16, 5 + y, 3, 1, '#1a1a1a'); r(22, 5 + y, 3, 1, '#1a1a1a');
+        // چشم‌های قرمز درخشان
+        r(16, 6 + y, 3, 1, E); r(22, 6 + y, 3, 1, E);
+        r(16, 6 + y, 1, 1, EL); r(22, 6 + y, 1, 1, EL);
+        // بینی (کوچک و تیره)
+        r(20, 8 + y, 2, 1, SD); r(19, 9 + y, 1, 1, SD); r(21, 9 + y, 1, 1, SD);
+        // دهان/دندان‌ها
+        r(16, 10 + y, 9, 2, S);
+        r(17, 10 + y, 1, 2, D); r(19, 10 + y, 1, 2, D); r(21, 10 + y, 1, 2, D); r(23, 10 + y, 1, 2, D);
+        r(16, 11 + y, 9, 1, SD);
+        // خط فک
+        r(14, 11 + y, 2, 1, D); r(25, 11 + y, 2, 1, D);
+        // جزئیات بالای جمجمه
+        r(17, 2 + y, 5, 1, SL); r(19, 3 + y, 2, 1, SL);
+        r(14, 4 + y, 1, 3, SD); r(26, 4 + y, 1, 3, D);
+        // خط عمودی وسط (شکاف جمجمه)
+        r(20, 3 + y, 1, 7, SD);
       }
       if (kind === 'asman') {                          // هوملندر: موی بلوند شانه‌شده، چشم آبی، فک و لبخند
         const H = '#e6c76a', HD = '#b8912e', HL = '#ffe89a', S = L.skin, SD = L.shade;
