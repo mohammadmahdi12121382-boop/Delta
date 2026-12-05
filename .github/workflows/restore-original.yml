@@ -1,0 +1,29 @@
+name: restore-original
+on:
+  push:
+    paths:
+      - .github/workflows/restore-original.yml
+permissions:
+  contents: write
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Restore original game files
+        run: git checkout f2a02340 -- .
+      - name: Bump version and rebuild
+        run: |
+          sed -i 's/VERSION: 8,/VERSION: 12,/' src/core.js
+          node tools/release.js "بازگشت به همان نسخهٔ اصلی و دست‌نخوردهٔ بازی (نسخهٔ ۱۲)"
+      - name: Remove this workflow
+        run: git rm -f .github/workflows/restore-original.yml
+      - name: Commit and push
+        run: |
+          git config user.name "Freebuff"
+          git config user.email "noreply@freebuff.com"
+          git add -A
+          git commit -m "بازگشت کامل به همان نسخهٔ اصلی و دست‌نخوردهٔ بازی (نسخهٔ ۱۲)"
+          git push
