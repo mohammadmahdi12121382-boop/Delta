@@ -1,7 +1,7 @@
 {
-  "version": 17,
+  "version": 18,
   "minApp": 2,
-  "size": 171859,
-  "sha256": "21499759c67fcb48bfd94fc790165bec16fbaf6bcdfcb670d6ffc3c8dc26d456",
-  "notes": "v17"
+  "size": 171551,
+  "sha256": "b4695fd33d6cbd61b4244c6410092ff9165ce74c4793500e035320f2337c6c88",
+  "notes": "v18: Superman and Iron Man now use the same pixel-art style as other heroes"
 }
