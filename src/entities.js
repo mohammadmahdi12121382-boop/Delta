@@ -115,6 +115,8 @@ class Bullet {
         r(-9, -3, 6, 6, 'rgba(79,255,224,.4)'); r(-5, -4, 9, 8, '#2fd8c0'); r(-3, -2, 6, 5, '#d8fff6');
       } else if (this.kind === 'knife') {
         r(-8, -1, 5, 3, '#4a2c18'); r(-3, -2, 2, 5, '#d9b24a'); r(-1, -1, 8, 3, '#e8f2f8'); r(7, 0, 2, 1, '#fff');
+      } else if (this.kind === 'repulsor') {
+        r(-13, -0.5, 10, 1, 'rgba(140,220,255,.45)'); r(-7, -2, 9, 4, '#3fa8ff'); r(-5, -1, 7, 2, '#cfeeff'); r(1, 0, 3, 1, '#fff');
       } else if (this.kind === 'rocket') {
         const f = Math.random() * 4;
         r(-16 - f, -2, 9 + f, 4, '#ff7a1e'); r(-11, -1, 4, 2, '#fff3a0');

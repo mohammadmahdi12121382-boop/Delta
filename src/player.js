@@ -267,7 +267,7 @@ class Player extends Body {
       g.strokeStyle = s.color; g.globalAlpha = 0.9 - k * 0.5; g.lineWidth = 4;
       g.beginPath(); g.arc(0, 0, s.r, -1.4, -1.4 + 2.8 * Math.min(1, k * 1.6)); g.stroke(); g.restore();
     }
-    if (this.beam) for (const off of [0, 3]) for (const [c, wd] of [['rgba(255,70,20,.8)', 2.5], ['#fff0c0', 1]]) {
+    if (this.beam) for (const off of [0, 3]) for (const [c, wd] of [['rgba(255,30,40,.85)', 2.5], ['#ffd8d8', 1]]) {
       g.strokeStyle = c; g.lineWidth = wd; g.beginPath(); g.moveTo(this.beam.x, this.beam.y + off); g.lineTo(this.beam.tx, this.beam.ty + off); g.stroke();
     }
     if (this.charge >= 0.28) { g.fillStyle = (this.charge * 12 | 0) % 2 ? '#fff' : '#ffb020'; g.fillRect(this.cx - 6, this.y + this.h + 3, 12, 2); }

@@ -3,11 +3,11 @@
    move: تغییر حرکت قبل از فیزیک   act: دکمه‌ها بعد از فیزیک   labels: نام دکمه‌ها */
 Object.assign(HEROES, {
   hunter:  { name: 'جنگجوی سایه', gun: 'نیزهٔ دوسر', trait: 'پرتاب و بازگشت', sp: 'حالت شکار', speed: 160, ammo: 0, hp: 1, kit: true, labels: { s1: 'جهش', s2: 'ابزار' } },
-  ahangar: { name: 'اوستا آهنگر', gun: 'میخ‌کوب', trait: 'پرواز و زره', sp: 'فشفشه', speed: 122, ammo: 0, hp: 3, kit: true, energy: true, labels: { s1: 'سپر' } },
+  ahangar: { name: 'آیرون‌من', gun: 'پرتو کف دست', trait: 'پرواز و زره', sp: 'موشک شانه', speed: 122, ammo: 0, hp: 3, kit: true, energy: true, labels: { s1: 'سپر' } },
   jasem:   { name: 'جاسم', gun: 'دو تپانچه', trait: 'دقیق و سریع', sp: 'تمرکز', speed: 164, ammo: 0, hp: 1, kit: true, mag: 14, labels: { s1: 'جاخالی' } },
   ismail:  { name: 'اسماعیل', gun: 'داس و قداره', trait: 'چابک و بی‌صدا', sp: 'شکار زنجیره‌ای', speed: 170, ammo: 0, hp: 1, kit: true, knives: 8, labels: { s1: 'سُر', s2: 'خنجر' } },
   giso:    { name: 'گیسو', gun: 'قداره و گرز', trait: 'سپر و شربت', sp: 'نَفَس پهلوان', speed: 138, ammo: 0, hp: 3, kit: true, labels: { s1: 'سپر', s2: 'شربت' } },
-  asman:   { name: 'قهرمان آسمان', gun: 'پرتو چشم', trait: 'پرواز آزاد', sp: 'پرواز آتشین', speed: 134, ammo: 0, hp: 4, kit: true, labels: { s1: 'هجوم', s2: 'دید' } },
+  asman:   { name: 'سوپرمن', gun: 'لیزر چشم', trait: 'پرواز آزاد', sp: 'هجوم آتشین', speed: 134, ammo: 0, hp: 4, kit: true, labels: { s1: 'هجوم', s2: 'دید' } },
 });
 
 const Act = {
@@ -96,7 +96,7 @@ const KITS = {
       const I = Input.state, P = Input.pressed, a = Act.aim(p), w = game.world;
       if (I.fire && p.cool <= 0) {
         p.cool = 0.15; p.kick = 3;
-        game.bullets.push(new Bullet(p.cx + a.x * 13, p.cy + a.y * 12, a.x * 520 + rand(-8, 8), a.y * 520 + rand(-8, 8), { kind: 'knife', dmg: 3, pierce: 2, dig: 0.5, life: 0.7 }));
+        game.bullets.push(new Bullet(p.cx + a.x * 13, p.cy + a.y * 12, a.x * 520 + rand(-8, 8), a.y * 520 + rand(-8, 8), { kind: 'repulsor', dmg: 3, pierce: 2, dig: 0.5, life: 0.7 }));
         game.muzzle(p.cx + a.x * 24, p.cy + a.y * 22, p.dir, 6); game.shake(1); Sound.play('shoot');
       }
       if (P.knife) {                                   // پتک پیستونی
@@ -264,7 +264,7 @@ const KITS = {
           game.world.damage(Math.floor((p.beam.tx + a.x * 3) / D.TILE), Math.floor((p.beam.ty + a.y * 3) / D.TILE), 0.5, game);
           Sound.play('flame');
         }
-        game.particle(p.beam.tx, p.beam.ty, rand(-40, 40), rand(-60, 10), pick(['#ffd24a', '#ff6a14']), 0.2, 3, 0);
+        game.particle(p.beam.tx, p.beam.ty, rand(-40, 40), rand(-60, 10), pick(['#ff5a3c', '#ff1e2a']), 0.2, 3, 0);
       }
       if (P.knife) { Act.strike(game, Act.box(p, a, 28, 26), 10, p.dir, 380, 4); Act.swing(p, a, 24, '#ffd9a0'); game.shake(4); Sound.play('shotgun'); }
       if (P.s1 && Act.ready(p, 'rush')) { p.cd.rush = 2; p.rushT = 0.2; p.invul = Math.max(p.invul, 0.25); Sound.play('rocket'); }
