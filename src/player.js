@@ -223,7 +223,6 @@ class Player extends Body {
     }
     const pose = poseOf(this, this.anim, this.climbing, this.wall, this.landT);
     g.save();
-    if (this.hero === 'asman' || this.hero === 'ahangar') g.imageSmoothingEnabled = true;
     if (this.cloakT > 0) g.globalAlpha = 0.3;
     g.translate(Math.round(this.cx), Math.round(this.y + this.h));
     g.scale(dir, 1);
