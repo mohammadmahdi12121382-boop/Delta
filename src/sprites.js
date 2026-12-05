@@ -70,7 +70,6 @@ const Sprites = (() => {
 
   // بدن رو به راست، بوم ۴۰×۳۴؛ کف پا پایین بوم و وسط بدن x=18
   function man(kind, pose) {
-    if (kind === 'asman' || kind === 'ahangar') return hdMan(kind, pose);
     return get(`man:${kind}:${pose}`, 40, 34, r => {
       const L = LOOKS[kind], wd = L.wide || 0;
       const [bx, bl, fx, fl] = POSES[pose];
@@ -219,7 +218,6 @@ const Sprites = (() => {
 
   // دست جلو و سلاح (درشت و کلفت)؛ نقطهٔ شانه (۸،۸) است
   function arm(kind) {
-    if (kind === 'asman' || kind === 'ahangar') return hdArm(kind);
     return get('arm:' + kind, 48, 22, r => {
       const L = LOOKS[kind];
       const hand = (x, y) => { r(x, y, 5, 5, L.skin); r(x, y, 5, 1, tint(L.skin, 0.25)); r(x, y + 4, 5, 1, L.shade); r(x + 2, y + 1, 1, 3, L.shade); };
