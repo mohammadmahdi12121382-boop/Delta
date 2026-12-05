@@ -256,7 +256,7 @@ class Player extends Body {
       g.drawImage(Sprites.arm(this.hero), -8, -11);
     } else {
       const climbRaise = this.climbing ? -1.2 + ((this.anim | 0) % 2) * 0.4 : 0;
-      g.rotate(climbRaise - this.kick * 0.03);
+      g.rotate(climbRaise - this.kick * 0.03 + (this.hero === 'asman' ? 0.8 : 0));   // هوملندر مشتش رو پایین نگه می‌داره تا عقاب سینه دیده بشه
       const empty = this.climbing || (this.hero === 'hunter' && game_spearOut());
       g.drawImage(Sprites.arm(empty ? 'hostage' : this.hero), -8 - this.kick, -8);
     }

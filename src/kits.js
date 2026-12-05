@@ -3,11 +3,11 @@
    move: تغییر حرکت قبل از فیزیک   act: دکمه‌ها بعد از فیزیک   labels: نام دکمه‌ها */
 Object.assign(HEROES, {
   hunter:  { name: 'جنگجوی سایه', gun: 'نیزهٔ دوسر', trait: 'پرتاب و بازگشت', sp: 'حالت شکار', speed: 160, ammo: 0, hp: 1, kit: true, labels: { s1: 'جهش', s2: 'ابزار' } },
-  ahangar: { name: 'آیرون‌من', gun: 'پرتو کف دست', trait: 'پرواز و زره', sp: 'موشک شانه', speed: 122, ammo: 0, hp: 3, kit: true, energy: true, labels: { s1: 'سپر' } },
+  ahangar: { name: 'آیرون‌من', gun: 'پرتو کف دست‌ها', trait: 'پرواز و زره', sp: 'موشک شانه', speed: 122, ammo: 0, hp: 3, kit: true, energy: true, labels: { s1: 'سپر' } },
   jasem:   { name: 'جاسم', gun: 'دو تپانچه', trait: 'دقیق و سریع', sp: 'تمرکز', speed: 164, ammo: 0, hp: 1, kit: true, mag: 14, labels: { s1: 'جاخالی' } },
   ismail:  { name: 'اسماعیل', gun: 'داس و قداره', trait: 'چابک و بی‌صدا', sp: 'شکار زنجیره‌ای', speed: 170, ammo: 0, hp: 1, kit: true, knives: 8, labels: { s1: 'سُر', s2: 'خنجر' } },
   giso:    { name: 'گیسو', gun: 'قداره و گرز', trait: 'سپر و شربت', sp: 'نَفَس پهلوان', speed: 138, ammo: 0, hp: 3, kit: true, labels: { s1: 'سپر', s2: 'شربت' } },
-  asman:   { name: 'سوپرمن', gun: 'لیزر چشم', trait: 'پرواز آزاد', sp: 'هجوم آتشین', speed: 134, ammo: 0, hp: 4, kit: true, labels: { s1: 'هجوم', s2: 'دید' } },
+  asman:   { name: 'هوملندر', gun: 'لیزر چشم', trait: 'ابرانسان', sp: 'هجوم آتشین', speed: 134, ammo: 0, hp: 4, kit: true, labels: { s1: 'هجوم', s2: 'دید' } },
 });
 
 const Act = {
@@ -81,7 +81,7 @@ const KITS = {
     },
   },
 
-  /* ───── اوستا آهنگر ───── */
+  /* ───── آیرون‌من ───── */
   ahangar: {
     move(p, game, dt) {
       const I = Input.state;
@@ -96,8 +96,12 @@ const KITS = {
       const I = Input.state, P = Input.pressed, a = Act.aim(p), w = game.world;
       if (I.fire && p.cool <= 0) {
         p.cool = 0.15; p.kick = 3;
-        game.bullets.push(new Bullet(p.cx + a.x * 13, p.cy + a.y * 12, a.x * 520 + rand(-8, 8), a.y * 520 + rand(-8, 8), { kind: 'repulsor', dmg: 3, pierce: 2, dig: 0.5, life: 0.7 }));
-        game.muzzle(p.cx + a.x * 24, p.cy + a.y * 22, p.dir, 6); game.shake(1); Sound.play('shoot');
+        for (const off of [-3, 3]) {                    // پرتو از هر دو کف دست، بدون تفنگ
+          game.bullets.push(new Bullet(p.cx + a.x * 13, p.cy + a.y * 12 + off, a.x * 520 + rand(-8, 8), a.y * 520 + off * 11 + rand(-6, 6), { kind: 'repulsor', dmg: 2, pierce: 2, dig: 0.5, life: 0.7 }));
+        }
+        game.muzzle(p.cx + a.x * 24, p.cy + a.y * 22, p.dir, 6);
+        game.particle(p.cx - a.x * 5, p.cy - 3, 0, 0, '#bff6ff', 0.12, 4, 0);
+        game.shake(1); Sound.play('shoot');
       }
       if (P.knife) {                                   // پتک پیستونی
         const box = Act.box(p, a, 26, 26);
@@ -234,7 +238,7 @@ const KITS = {
     },
   },
 
-  /* ───── قهرمان آسمان ───── */
+  /* ───── هوملندر ───── */
   asman: {
     move(p, game, dt) {
       const I = Input.state;

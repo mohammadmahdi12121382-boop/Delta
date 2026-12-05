@@ -17,7 +17,7 @@ html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#
 'use strict';
 /* هسته: ثابت‌ها و توابع کمکی مشترک */
 const D = {
-  VERSION: 13,           // با هر انتشار آپدیت یک واحد زیاد شود
+  VERSION: 14,           // با هر انتشار آپدیت یک واحد زیاد شود
   TILE: 16,
   VIEW_H: 240,          // ارتفاع منطقی صفحه به پیکسل
   viewW: 427,           // با نسبت صفحهٔ گوشی تنظیم می‌شود
@@ -248,11 +248,11 @@ const Sprites = (() => {
     meh:    { skin: '#e4b48c', shade: '#b4845c', hair: '#1c2428', vest: '#2f5a58', vestD: '#1e3c3c', pants: '#22302e', halfmask: '#8aa8a4' },
     azar:   { skin: '#c8906a', shade: '#98644a', hair: '#bfe8ff', vest: '#2c2c3a', vestD: '#1a1a26', pants: '#3c3418', band: '#3fd0ff', stubble: true },
     hunter:  { skin: '#b9805a', shade: '#8a5a3c', hair: '#2a2a32', vest: '#1f6262', vestD: '#4e5862', pants: '#3a4450', halfmask: '#5a646e', thermal: true, rag: '#35807a', pauldron: '#b07a3a', noPack: true },
-    ahangar: { skin: '#e8b020', shade: '#a87810', hair: '#b3241c', vest: '#b3241c', vestD: '#7a1410', pants: '#8a1a12', bald: true, wide: 2, mech: true, noPack: true, faceplate: '#e8b020', arc: '#9fe8ff', metalSuit: true },
+    ahangar: { skin: '#e8b020', shade: '#a87810', hair: '#b3241c', vest: '#b3241c', vestD: '#7a1410', pants: '#b3241c', bald: true, wide: 2, noPack: true, arc: '#9fe8ff', metalSuit: true, gold: '#e8b020', red: '#c8281e', boots: '#a81c22', bootTrim: '#e8b020' },
     jasem:   { skin: '#c88a62', shade: '#985f40', hair: '#1c120c', vest: '#8a1f34', vestD: '#6a1426', pants: '#6a1426', bald: true, mustache: true, shirt: '#f2d04a', wide: 1, noPack: true },
     ismail:  { skin: '#c8906a', shade: '#98644a', hair: '#2a1a10', vest: '#2c3c78', vestD: '#2e8a4a', pants: '#1c1c22', mustache: true, felt: '#6a4a30', noPack: true },
     giso:    { skin: '#e0a87c', shade: '#ae7a54', hair: '#14100e', vest: '#6a7a34', vestD: '#4a5622', pants: '#3c3426', long: true, band: '#25c4b4', cuff: '#c8783a', noPack: true },
-    asman:   { skin: '#e8b48c', shade: '#b8845c', hair: '#15121a', vest: '#2b56c8', vestD: '#1a3a94', pants: '#2b56c8', cape: '#c3232a', boots: '#c3232a', emblem: true, wide: 2, noPack: true },
+    asman:   { skin: '#e8b48c', shade: '#b8845c', hair: '#e6c76a', vest: '#2748b8', vestD: '#18307c', pants: '#2748b8', cape: '#c3232a', boots: '#c3232a', bootTrim: '#e8b020', flagCape: true, epaulet: '#e8b020', eagleEmblem: true, goldBelt: true, wide: 2, noPack: true },
     grunt:  { skin: '#dba882', shade: '#a87656', hair: '#111', vest: '#8a7e44', vestD: '#625a2e', pants: '#514a32', mask: '#1b1b1b' },
     bomber: { skin: '#dba882', shade: '#a87656', hair: '#111', vest: '#c02a20', vestD: '#78140e', pants: '#514a32', mask: '#1b1b1b', tnt: true },
     heavy:  { skin: '#c99068', shade: '#966444', hair: '#111', vest: '#939050', vestD: '#646232', pants: '#3d3828', mask: '#26262a', helmet: '#5c6040', wide: 2 },
@@ -284,13 +284,23 @@ const Sprites = (() => {
         const boot = L.boots || '#221710';
         r(x, top, 4, 31 - lift - top, col); r(x, top, 1, 31 - lift - top, tint(col, 0.18)); r(x + 1, top + 2, 3, 1, tint(col, -0.35));
         r(x, 29 - lift, 5, 4, boot); r(x + 3, 29 - lift, 2, 1, L.boots ? tint(boot, 0.35) : '#5a4430'); r(x, 32 - lift, 6, 1, tint(boot, -0.45));
+        if (L.bootTrim) { r(x, 28 - lift, 6, 1, L.bootTrim); r(x + 4, 29 - lift, 1, 4, tint(L.bootTrim, -0.15)); r(x, 28 - lift, 3, 1, '#ffe6a0'); }
+        if (L.metalSuit) { r(x + 1, top + 5, 3, 2, '#e8b020'); r(x + 1, top + 5, 3, 1, '#ffd860'); }
       };
       leg(bx, bl, true); leg(fx, fl, false);
       const tx = 13 - wd, tw = 11 + wd * 2, v = L.vest;
       // کوله یا مخزن پشت
       const packCol = L.tank || (L.mask || L.noPack ? null : tint(v, -0.18));
       if (L.wings) for (let i = 0; i < 8; i++) { const c = i % 2 ? '#c8783a' : '#25b4a8'; r(tx - 3 - i, 8 + y + i * 2, 5, 3, c); r(tx - 4 - i, 10 + y + i * 2, 3, 4, tint(c, -0.25)); }
-      if (L.cape) {                                    // شنل قرمز پشت شانه
+      if (L.flagCape) {                                 // شنل پرچم: نوار سفید و میدان آبی روی سرخی
+        const c = L.cape, wh = '#efe6d4', bl = '#1b3a94';
+        r(tx - 4, 10 + y, 4, 15, c); r(tx - 4, 10 + y, 4, 1, tint(c, 0.4));
+        r(tx - 7, 14 + y, 3, 10, wh);
+        r(tx - 7, 16 + y, 3, 2, c); r(tx - 7, 20 + y, 3, 2, c);
+        r(tx - 9, 18 + y, 2, 6, tint(c, -0.25)); r(tx - 9, 20 + y, 2, 1, wh);
+        r(tx - 4, 10 + y, 2, 3, bl); r(tx - 3, 11 + y, 1, 1, wh);
+        r(tx - 4, 24 + y, 6, 1, tint(c, -0.35));
+      } else if (L.cape) {                              // شنل قرمز پشت شانه
         r(tx - 5, 10 + y, 6, 15, L.cape); r(tx - 5, 10 + y, 6, 1, tint(L.cape, 0.35));
         r(tx - 8, 13 + y, 4, 12, tint(L.cape, -0.15)); r(tx - 10, 17 + y, 3, 9, tint(L.cape, -0.3));
         r(tx - 8, 19 + y, 4, 1, tint(L.cape, -0.4)); r(tx - 5, 23 + y, 6, 2, tint(L.cape, -0.25));
@@ -302,17 +312,44 @@ const Sprites = (() => {
       r(tx, 13 + y, tw, 1, tint(v, 0.28)); r(tx + tw - 2, 15 + y, 2, 5, tint(v, -0.18));
       r(tx + 2, 17 + y, 3, 3, tint(v, -0.2)); r(tx + tw - 4, 17 + y, 3, 3, tint(v, -0.2));
       r(tx + 1, 23 + y, tw - 2, 2, '#2a1c10'); r(18, 23 + y, 2, 2, '#d9b24a');
-      for (let i = 0; i < 5; i++) r(tx + 1 + i * 2, 14 + y + i, 2, 1, i % 2 ? '#e8b83a' : '#8a6a1e');   // نوار فشنگ
+      if (L.goldBelt) {                                // میان‌تنهٔ سرخ با ستاره و کمربند طلایی
+        r(tx + 1, 20 + y, tw - 2, 3, '#a81c22');
+        r(tx + 2, 21 + y, 1, 1, '#d8d8d8'); r(tx + 5, 20 + y, 1, 1, '#d8d8d8'); r(tx + 8, 21 + y, 1, 1, '#d8d8d8'); r(tx + 11, 20 + y, 1, 1, '#d8d8d8');
+        r(tx + 1, 23 + y, tw - 2, 2, '#a81c22'); r(16, 23 + y, 4, 2, L.goldBelt); r(17, 23 + y, 2, 1, '#ffe6a0');
+      }
+      if (!L.metalSuit && !L.flagCape) for (let i = 0; i < 5; i++) r(tx + 1 + i * 2, 14 + y + i, 2, 1, i % 2 ? '#e8b83a' : '#8a6a1e');   // نوار فشنگ
       if (L.shirt) { r(17, 14 + y, 3, 8, L.shirt); r(16, 14 + y, 1, 3, tint(L.vest, 0.35)); r(20, 14 + y, 1, 3, tint(L.vest, 0.35)); }
       if (L.pauldron) { r(tx - 2, 12 + y, 6, 5, L.pauldron); r(tx - 2, 12 + y, 6, 1, tint(L.pauldron, 0.4)); r(tx + tw - 2, 13 + y, 3, 2, L.pauldron); }
       if (L.rag) { r(tx - 3, 16 + y, 4, 6, L.rag); r(tx - 3, 22 + y, 1, 3, L.rag); r(tx - 1, 22 + y, 1, 1, L.rag); }
       if (L.mech) { r(tx, 18 + y, tw, 1, '#c8783a'); for (let i = 1; i < tw; i += 4) r(tx + i, 15 + y, 1, 1, '#e8d8b0'); }
       if (L.tnt) { for (let i = 0; i < 4; i++) { r(tx + 1 + i * 3, 15 + y, 2, 7, '#ecd89c'); r(tx + 1 + i * 3, 14 + y, 1, 1, '#ff8a1e'); } r(tx, 18 + y, tw, 2, '#15100c'); }
-      if (L.emblem) {                                  // نشان S روی سینه
-        r(tx + 4, 14 + y, 4, 1, '#f2c230'); r(tx + 3, 15 + y, 6, 4, '#f2c230'); r(tx + 4, 19 + y, 4, 1, '#f2c230');
-        r(tx + 4, 16 + y, 3, 1, '#c3232a'); r(tx + 5, 17 + y, 2, 1, '#c3232a'); r(tx + 4, 18 + y, 3, 1, '#c3232a');
+      if (L.eagleEmblem) {                             // عقاب طلایی روی سینه
+        const ex = tx + 4, ey = 13 + y;
+        r(ex + 1, ey, 2, 1, '#ffd860'); r(ex + 5, ey, 2, 1, '#ffd860');   // نوک بال‌ها
+        r(ex, ey + 1, 8, 1, '#e8b020'); r(ex + 1, ey + 2, 6, 1, '#c8961a');
+        r(ex + 3, ey, 2, 1, '#fff0b0'); r(ex + 3, ey + 1, 2, 2, '#e8b020');
+        r(ex + 3, ey + 3, 2, 1, '#c8961a');
       }
-      if (L.arc) { r(tx + 3, 14 + y, 6, 1, '#5a5a5a'); r(tx + 4, 15 + y, 4, 4, '#dff6ff'); r(tx + 5, 16 + y, 2, 2, '#7fe0ff'); r(tx + 5, 15 + y, 2, 1, '#fff'); }
+      if (L.arc) {                                     // واکنش‌گر قوس روی سینه
+        const ax = tx + 5, ay = 15 + y;
+        r(ax - 1, ay - 1, 8, 8, 'rgba(110,220,255,.22)');
+        r(ax, ay, 6, 6, '#4a3c22'); r(ax, ay, 6, 1, '#8a7038');
+        r(ax + 1, ay + 1, 4, 4, '#8fe8ff'); r(ax + 2, ay + 2, 2, 2, '#ffffff');
+      }
+      if (L.metalSuit) {                               // صفحات زره قرمز و طلایی
+        r(tx, 13 + y, tw, 1, '#ff7a5e');
+        r(tx, 14 + y, 1, 8, '#e8b020'); r(tx + tw - 1, 14 + y, 1, 8, '#b88a14');
+        r(tx + 2, 14 + y, 3, 1, '#e8503c'); r(tx + tw - 5, 14 + y, 3, 1, '#e8503c');
+        r(tx + 1, 22 + y, tw - 2, 2, '#a81c22'); r(tx + 1, 22 + y, tw - 2, 1, '#e8503c');
+        r(tx + 2, 20 + y, 2, 2, '#8a1410'); r(tx + tw - 4, 20 + y, 2, 2, '#8a1410');
+        r(tx + 2, 18 + y, 1, 1, '#ff9a84'); r(tx + tw - 3, 18 + y, 1, 1, '#ff9a84');
+        r(tx + 4, 17 + y, 2, 3, '#8a1410'); r(tx + tw - 6, 17 + y, 2, 3, '#8a1410');
+      }
+      if (L.epaulet) {                                 // سردوشی‌های عقاب طلایی
+        r(tx - 1, 12 + y, 3, 2, L.epaulet); r(tx + tw - 1, 12 + y, 3, 2, L.epaulet);
+        r(tx - 1, 12 + y, 3, 1, '#ffe6a0'); r(tx + tw - 1, 12 + y, 3, 1, '#ffe6a0');
+        r(tx - 1, 14 + y, 3, 1, '#a87810'); r(tx + tw - 1, 14 + y, 3, 1, '#a87810');
+      }
       // سرِ کوچک‌تر با فک چهارگوش
       const face = L.mask || L.skin;
       r(16, 11 + y, 7, 3, L.mask || L.shade);
@@ -349,6 +386,38 @@ const Sprites = (() => {
       if (L.helmet) { r(13, 2 + y, 13, 5, L.helmet); r(15, 1 + y, 9, 1, L.helmet); r(14, 3 + y, 7, 1, tint(L.helmet, 0.3)); r(13, 6 + y, 13, 1, tint(L.helmet, -0.4)); }
       if (L.hat) { r(11, 5 + y, 17, 2, L.hat); r(15, 1 + y, 9, 4, L.hat); r(15, 4 + y, 9, 1, '#463e22'); r(16, 1 + y, 5, 1, tint(L.hat, 0.25)); }
       if (L.scarf) { r(15, 11 + y, 11, 3, L.scarf); r(10, 13 + y, 7, 2, L.scarf); r(7, 15 + y, 5, 2, tint(L.scarf, -0.25)); r(18, 10 + y, 8, 1, L.scarf); }
+      if (kind === 'ahangar') {                        // کلاه‌خود آیرون‌من: قرمز با صورت‌پوش طلایی و شکاف چشم‌های روشن
+        const R = '#c8281e', RD = '#8a1410', RL = '#f0563e', G = '#e8b020', GD = '#a87810', GL = '#ffd860';
+        r(13, 2 + y, 13, 11, R);
+        r(13, 2 + y, 13, 1, RL); r(13, 3 + y, 2, 7, RL); r(23, 4 + y, 3, 8, RD);
+        r(13, 11 + y, 13, 2, RD);
+        r(19, 4 + y, 6, 8, G); r(19, 4 + y, 6, 1, GL); r(19, 11 + y, 6, 1, GD);   // صورت‌پوش طلایی تنها جلوی صورت
+        r(18, 5 + y, 1, 7, GD);
+        r(20, 5 + y, 5, 2, '#2a1008');                                // نوار تیرهٔ چشم
+        r(20, 6 + y, 2, 1, '#dff8ff'); r(23, 6 + y, 2, 1, '#dff8ff');
+        r(20, 5 + y, 2, 1, '#5a2a12'); r(23, 5 + y, 2, 1, '#5a2a12');
+        r(20, 7 + y, 5, 2, G); r(20, 7 + y, 5, 1, '#c8961a');          // گونه
+        r(21, 9 + y, 4, 1, '#7a5208'); r(22, 9 + y, 2, 1, '#2b0f08');   // دهان باریک
+        r(20, 10 + y, 5, 1, GD); r(21, 11 + y, 4, 1, '#7a5208');       // چانه
+        r(14, 7 + y, 2, 2, G); r(14, 7 + y, 1, 1, '#5a3a08'); r(13, 7 + y, 1, 2, GD);
+        r(19, 2 + y, 3, 2, R); r(19, 2 + y, 3, 1, RL);
+        r(16, 4 + y, 1, 8, GD); r(24, 5 + y, 1, 6, GD);
+        r(20, 13 + y, 5, 1, '#5a0c08');
+      }
+      if (kind === 'asman') {                          // هوملندر: موی بلوند شانه‌شده، چشم آبی، فک و لبخند
+        const H = '#e6c76a', HD = '#b8912e', HL = '#ffe89a', S = L.skin, SD = L.shade;
+        r(14, 2 + y, 8, 2, H); r(15, 1 + y, 6, 1, H); r(14, 3 + y, 11, 2, H);
+        r(15, 2 + y, 5, 1, HL); r(13, 4 + y, 3, 5, H); r(13, 4 + y, 2, 4, HL);
+        r(21, 2 + y, 3, 1, HD); r(24, 3 + y, 1, 2, HD); r(19, 3 + y, 3, 1, tint(H, 0.25));
+        r(15, 5 + y, 10, 8, S); r(15, 5 + y, 10, 1, tint(S, 0.2)); r(24, 6 + y, 2, 5, S); r(24, 11 + y, 2, 1, SD);
+        r(18, 6 + y, 3, 1, HD); r(22, 6 + y, 3, 1, HD);
+        r(19, 7 + y, 2, 1, '#2f6fbf'); r(23, 7 + y, 2, 1, '#2f6fbf');
+        r(19, 7 + y, 1, 1, '#eaf6ff'); r(23, 7 + y, 1, 1, '#eaf6ff');
+        r(23, 8 + y, 2, 2, SD); r(20, 10 + y, 3, 1, '#9a4a3a'); r(20, 11 + y, 3, 1, tint(S, 0.14));
+        r(17, 9 + y, 2, 3, tint(S, 0.12)); r(22, 11 + y, 3, 1, SD); r(16, 12 + y, 9, 1, SD);
+        r(21, 1 + y, 3, 2, H); r(22, 1 + y, 2, 1, HL); r(24, 2 + y, 1, 2, HD);
+        r(15, 12 + y, 10, 1, L.vestD);
+      }
     }, true);
   }
 
@@ -373,8 +442,27 @@ const Sprites = (() => {
         case 'meh': armBase(); hand(14, 11); metal(19, 12, 4, 3, '#4a2c18'); metal(23, 12, 11, 3, '#d8e4ec'); r(34, 13, 2, 1, '#fff'); break;
         case 'azar': armBase(); metal(9, 9, 15, 6, '#46405a'); metal(24, 10, 13, 3, '#8a86a0'); for (let i = 0; i < 3; i++) r(25 + i * 4, 8, 2, 7, '#3fd0ff'); r(37, 9, 3, 5, '#e8faff'); hand(13, 12); break;
         case 'hunter': armBase(); metal(7, 10, 6, 5, '#b07a3a'); metal(3, 12, 30, 2, '#6a6e78'); metal(33, 11, 6, 4, '#dce8ee'); r(39, 12, 4, 2, '#dce8ee'); metal(0, 11, 4, 4, '#dce8ee'); r(18, 11, 3, 4, '#2f9a92'); hand(13, 11); break;
-        case 'ahangar': metal(6, 8, 6, 7, '#c8281e'); metal(12, 7, 16, 6, '#b3241c'); metal(12, 7, 16, 1, '#e8b020');
-          metal(28, 9, 7, 4, '#e8b020'); r(35, 10, 3, 2, '#bff6ff'); metal(15, 13, 6, 5, '#7a1410'); r(17, 14, 3, 3, '#bff6ff'); r(18, 15, 1, 1, '#fff'); break;
+        case 'ahangar': {                                // زره قرمز/طلایی؛ شلیک از کف دست باز
+          const R = '#c8281e', RD = '#8a1410', RL = '#f0563e', G = '#e8b020', GD = '#a87810', GL = '#ffd860';
+          metal(4, 5, 8, 9, G); r(4, 5, 8, 1, GL); r(4, 13, 8, 1, GD); r(9, 7, 1, 6, '#fff0b0');
+          metal(12, 6, 11, 7, R); r(12, 6, 11, 1, RL); r(12, 12, 11, 1, RD); r(16, 7, 1, 5, RD);
+          metal(23, 6, 4, 7, G); r(23, 6, 4, 1, GL); r(24, 8, 1, 3, GD);
+          metal(27, 6, 10, 7, R); r(27, 6, 10, 1, RL); r(27, 12, 10, 1, RD); r(30, 7, 1, 5, RD);
+          metal(37, 5, 6, 9, G); r(37, 5, 6, 1, GL); r(37, 13, 6, 1, GD);
+          r(43, 6, 5, 8, R); r(43, 6, 5, 1, RL); r(43, 13, 5, 1, RD);
+          r(44, 8, 4, 5, '#d8fbff'); r(45, 9, 2, 3, '#7fe0ff'); r(45, 9, 1, 1, '#fff');
+          r(42, 8, 1, 1, '#bff6ff'); r(42, 12, 1, 1, '#bff6ff');
+          break;
+        }
+        case 'asman': {                                  // آستین آبی و مشت با دستکش قرمز
+          const C = '#2748b8', CD = '#18307c', CL = '#5a7ae0', R = '#c3232a', RD = '#8a1216', RL = '#e8503c', G = '#e8b020';
+          r(6, 6, 6, 6, C); r(6, 6, 6, 1, CL); r(6, 11, 6, 1, CD);
+          r(12, 7, 7, 5, C); r(12, 7, 7, 1, CL); r(12, 11, 7, 1, CD);
+          r(18, 7, 9, 5, R); r(18, 7, 9, 1, RL); r(18, 11, 9, 1, RD);
+          r(26, 6, 5, 7, R); r(26, 6, 5, 1, RL); r(26, 12, 5, 1, RD);
+          r(17, 7, 1, 5, G); r(30, 9, 1, 2, '#f07060'); r(28, 8, 1, 1, '#f07060');
+          break;
+        }
         case 'jasem': armBase(); metal(15, 7, 13, 4, '#d4d8e0'); metal(15, 10, 4, 5, '#6a6e78'); metal(12, 13, 13, 4, '#b8bcc6'); metal(12, 16, 4, 4, '#5a5e68'); hand(13, 10); break;
         case 'ismail': armBase(); metal(14, 10, 14, 2, '#7a5230'); metal(28, 7, 3, 5, '#e0eaf0'); metal(30, 5, 7, 3, '#e0eaf0'); metal(36, 7, 3, 5, '#e0eaf0'); hand(13, 9); break;
         case 'giso': armBase(); metal(15, 10, 4, 5, '#c8783a'); metal(19, 9, 18, 5, '#e0eaf0'); r(37, 10, 3, 3, '#e0eaf0'); metal(9, 13, 3, 8, '#6a4424'); metal(6, 18, 9, 4, '#8a8e98'); hand(12, 10); break;
@@ -1262,7 +1350,7 @@ class Player extends Body {
       g.drawImage(Sprites.arm(this.hero), -8, -11);
     } else {
       const climbRaise = this.climbing ? -1.2 + ((this.anim | 0) % 2) * 0.4 : 0;
-      g.rotate(climbRaise - this.kick * 0.03);
+      g.rotate(climbRaise - this.kick * 0.03 + (this.hero === 'asman' ? 0.8 : 0));   // هوملندر مشتش رو پایین نگه می‌داره تا عقاب سینه دیده بشه
       const empty = this.climbing || (this.hero === 'hunter' && game_spearOut());
       g.drawImage(Sprites.arm(empty ? 'hostage' : this.hero), -8 - this.kick, -8);
     }
@@ -1293,11 +1381,11 @@ class Player extends Body {
    move: تغییر حرکت قبل از فیزیک   act: دکمه‌ها بعد از فیزیک   labels: نام دکمه‌ها */
 Object.assign(HEROES, {
   hunter:  { name: 'جنگجوی سایه', gun: 'نیزهٔ دوسر', trait: 'پرتاب و بازگشت', sp: 'حالت شکار', speed: 160, ammo: 0, hp: 1, kit: true, labels: { s1: 'جهش', s2: 'ابزار' } },
-  ahangar: { name: 'آیرون‌من', gun: 'پرتو کف دست', trait: 'پرواز و زره', sp: 'موشک شانه', speed: 122, ammo: 0, hp: 3, kit: true, energy: true, labels: { s1: 'سپر' } },
+  ahangar: { name: 'آیرون‌من', gun: 'پرتو کف دست‌ها', trait: 'پرواز و زره', sp: 'موشک شانه', speed: 122, ammo: 0, hp: 3, kit: true, energy: true, labels: { s1: 'سپر' } },
   jasem:   { name: 'جاسم', gun: 'دو تپانچه', trait: 'دقیق و سریع', sp: 'تمرکز', speed: 164, ammo: 0, hp: 1, kit: true, mag: 14, labels: { s1: 'جاخالی' } },
   ismail:  { name: 'اسماعیل', gun: 'داس و قداره', trait: 'چابک و بی‌صدا', sp: 'شکار زنجیره‌ای', speed: 170, ammo: 0, hp: 1, kit: true, knives: 8, labels: { s1: 'سُر', s2: 'خنجر' } },
   giso:    { name: 'گیسو', gun: 'قداره و گرز', trait: 'سپر و شربت', sp: 'نَفَس پهلوان', speed: 138, ammo: 0, hp: 3, kit: true, labels: { s1: 'سپر', s2: 'شربت' } },
-  asman:   { name: 'سوپرمن', gun: 'لیزر چشم', trait: 'پرواز آزاد', sp: 'هجوم آتشین', speed: 134, ammo: 0, hp: 4, kit: true, labels: { s1: 'هجوم', s2: 'دید' } },
+  asman:   { name: 'هوملندر', gun: 'لیزر چشم', trait: 'ابرانسان', sp: 'هجوم آتشین', speed: 134, ammo: 0, hp: 4, kit: true, labels: { s1: 'هجوم', s2: 'دید' } },
 });
 
 const Act = {
@@ -1371,7 +1459,7 @@ const KITS = {
     },
   },
 
-  /* ───── اوستا آهنگر ───── */
+  /* ───── آیرون‌من ───── */
   ahangar: {
     move(p, game, dt) {
       const I = Input.state;
@@ -1386,8 +1474,12 @@ const KITS = {
       const I = Input.state, P = Input.pressed, a = Act.aim(p), w = game.world;
       if (I.fire && p.cool <= 0) {
         p.cool = 0.15; p.kick = 3;
-        game.bullets.push(new Bullet(p.cx + a.x * 13, p.cy + a.y * 12, a.x * 520 + rand(-8, 8), a.y * 520 + rand(-8, 8), { kind: 'repulsor', dmg: 3, pierce: 2, dig: 0.5, life: 0.7 }));
-        game.muzzle(p.cx + a.x * 24, p.cy + a.y * 22, p.dir, 6); game.shake(1); Sound.play('shoot');
+        for (const off of [-3, 3]) {                    // پرتو از هر دو کف دست، بدون تفنگ
+          game.bullets.push(new Bullet(p.cx + a.x * 13, p.cy + a.y * 12 + off, a.x * 520 + rand(-8, 8), a.y * 520 + off * 11 + rand(-6, 6), { kind: 'repulsor', dmg: 2, pierce: 2, dig: 0.5, life: 0.7 }));
+        }
+        game.muzzle(p.cx + a.x * 24, p.cy + a.y * 22, p.dir, 6);
+        game.particle(p.cx - a.x * 5, p.cy - 3, 0, 0, '#bff6ff', 0.12, 4, 0);
+        game.shake(1); Sound.play('shoot');
       }
       if (P.knife) {                                   // پتک پیستونی
         const box = Act.box(p, a, 26, 26);
@@ -1524,7 +1616,7 @@ const KITS = {
     },
   },
 
-  /* ───── قهرمان آسمان ───── */
+  /* ───── هوملندر ───── */
   asman: {
     move(p, game, dt) {
       const I = Input.state;
