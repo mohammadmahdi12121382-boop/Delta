@@ -1,7 +1,7 @@
 {
-  "version": 19,
+  "version": 20,
   "minApp": 2,
-  "size": 172677,
-  "sha256": "1f4aca7c294b02ed76049b5e1943540701d7a3ec7882e256d8386d1f156a08ab",
-  "notes": "v19: Terminator, Rambo, Die Hard"
+  "size": 186182,
+  "sha256": "f5d2c678a75ac078230cd83501e890cc2df87d630b0193eae83b81341262f2ac",
+  "notes": "v20: Broforce Terrorkopter boss helicopter, Huey rescue chopper"
 }

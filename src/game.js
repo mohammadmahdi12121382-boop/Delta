@@ -317,7 +317,7 @@ class Game {
     const c = this.chopper;
     if (c) {
       c.x += (c.targetX - c.x) * dt * 1.4;
-      if (this.state === 'play' && !p.dead && overlap({ x: c.x - 8, y: c.y + 20, w: 16, h: 90 }, p)) { this.state = 'escape'; this.endT = 0; Sound.play('win'); }
+      if (this.state === 'play' && !p.dead && overlap({ x: c.x - 8, y: c.y + 30, w: 16, h: 62 }, p)) { this.state = 'escape'; this.endT = 0; Sound.play('win'); }
     }
     if (this.state === 'escape') {
       this.endT += dt; c.targetX += 130 * dt; c.y -= 40 * dt;
@@ -426,15 +426,50 @@ class Game {
   }
 
   drawChopper(g) {
-    const c = this.chopper, x = Math.round(c.x), y = Math.round(c.y);
-    const r = (a, b, w, h, col) => { g.fillStyle = col; g.fillRect(x + a, y + b, w, h); };
-    const spin = Math.abs(Math.sin(this.time * 30)) * 40 + 8;
-    r(-spin, -16, spin * 2, 2, '#e8ecf0'); r(-2, -15, 4, 7, '#2d3138');
-    r(-26, -8, 46, 22, '#19807a'); r(-26, -8, 46, 4, '#27b3a8'); r(-34, -2, 8, 14, '#19807a');
-    r(-32, 0, 14, 8, '#bfeefc'); r(20, -2, 28, 6, '#146660'); r(44, -12, 6, 18, '#19807a');
-    r(-22, 18, 38, 3, '#23262b');
-    r(-6, 14, 2, 96, '#c9a05a'); r(5, 14, 2, 96, '#c9a05a');
-    for (let i = 20; i < 110; i += 8) r(-4, i, 9, 2, '#e8c47a');
+    // هلیکوپتر نجات هیویی بروفرس (۱۲۴×۱۰۰ با نردبان)
+    const c = this.chopper, ox = Math.round(c.x - 62), oy = Math.round(c.y - 10);
+    const r = (a, b, w, h, col) => { g.fillStyle = col; g.fillRect(ox + a, oy + b, w, h); };
+    const t = this.time;
+    // ملخ در حال چرخش
+    const flap = Math.sin(t * 26) > 0 ? 1 : 0;
+    r(14, -2, 96, 2, '#1b1e23');
+    r(6, flap, 14, 3, '#2b3038');
+    r(104, 1 - flap, 14, 3, '#2b3038');
+    r(60, 2, 4, 2, '#8a9199');
+    r(60, 4, 6, 9, '#2b3038'); r(57, 10, 12, 4, '#3a4048'); r(57, 10, 12, 1, '#5b636e');
+    // دم و باله
+    r(0, 20, 50, 9, '#3d4a24'); r(0, 20, 50, 2, '#5d6c34'); r(0, 27, 50, 2, '#2b3418');
+    r(0, 8, 8, 22, '#3d4a24'); r(0, 8, 8, 2, '#5d6c34'); r(6, 8, 2, 22, '#2b3418');
+    r(-2, 11, 3, 14, '#1b1e23'); r(-4, 16, 7, 3, '#8a9199');
+    r(30, 20, 7, 9, '#e0b02a'); r(37, 20, 3, 9, '#8f6a12');
+    // بدنه
+    r(48, 14, 56, 24, '#4b5a2b');
+    r(48, 14, 56, 4, '#6b7a3a'); r(48, 34, 56, 4, '#333d1c');
+    r(48, 14, 5, 24, '#3d4a24');
+    r(102, 18, 10, 16, '#4b5a2b'); r(110, 22, 6, 10, '#4b5a2b'); r(114, 24, 4, 6, '#6b7a3a');
+    r(102, 33, 14, 3, '#333d1c');
+    // شیشهٔ کابین و درِ باز
+    r(92, 15, 20, 12, '#1b2b33'); r(94, 16, 9, 4, '#7fd6e8'); r(94, 20, 5, 3, '#cfeef6'); r(108, 16, 4, 9, '#25414c');
+    r(92, 15, 20, 1, '#0f191f');
+    r(74, 18, 15, 9, '#1b2b33'); r(76, 19, 6, 3, '#cfeef6');
+    r(58, 26, 15, 12, '#161b12'); r(58, 26, 15, 1, '#0e120c');
+    r(90, 32, 15, 3, '#e0b02a');
+    r(52, 20, 4, 7, '#23261c');
+    // ارابهٔ فرود
+    r(54, 44, 52, 3, '#23262b'); r(57, 44, 52, 1, '#4a4f57');
+    r(62, 40, 3, 5, '#23262b'); r(96, 40, 3, 5, '#23262b');
+    r(66, 38, 2, 3, '#23262b');
+    r(80, 10, 1, 5, '#2b3038');
+    // نردبان طناب
+    const swing = Math.round(Math.sin(t * 1.6) * 2);
+    for (let y = 40; y < 100; y++) {
+      const s = Math.round(swing * (y - 40) / 60);
+      r(64 + s, y, 2, 1, '#c08f36'); r(74 + s, y, 2, 1, '#c08f36');
+    }
+    for (let y = 42; y < 100; y += 8) {
+      const s = Math.round(swing * (y - 40) / 60);
+      r(64 + s, y, 12, 2, '#e8c46a'); r(64 + s, y, 12, 1, '#f6df9a');
+    }
   }
 
   overlay(g) {

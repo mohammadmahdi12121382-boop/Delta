@@ -155,7 +155,7 @@ class Enemy extends Body {
 
 class Boss {
   constructor(x, y) {
-    Object.assign(this, { x: x - 40, y: y - 20, w: 80, h: 34, hp: 120, maxHp: 120, t: 0, cool: 2, mode: 0, active: false, dead: false, flash: 0, dying: -1, homeY: y - 20, dir: -1, vx: 0, shots: 0, score: 5000 });
+    Object.assign(this, { x: x - 48, y: y - 26, w: 96, h: 46, hp: 120, maxHp: 120, t: 0, cool: 2, mode: 0, active: false, dead: false, flash: 0, dying: -1, homeY: y - 26, dir: -1, vx: 0, shots: 0, score: 5000 });
   }
   get cx() { return this.x + this.w / 2; }
   get cy() { return this.y + this.h / 2; }
@@ -185,7 +185,7 @@ class Boss {
     this.y += (hover + Math.sin(this.t * 2.4) * 8 - this.y) * dt * 1.5;
     this.cool -= dt;
     if (this.cool <= 0 && !p.dead) {
-      const gx = this.cx + this.dir * 34, gy = this.y + 28;
+      const gx = this.cx + this.dir * 26, gy = this.y + this.h - 10;
       if (this.mode === 0) {          // رگبار نشانه‌رو
         const a = Math.atan2(p.cy - gy, p.cx - gx) + rand(-0.09, 0.09);
         game.bullets.push(new Bullet(gx, gy, Math.cos(a) * 170, Math.sin(a) * 170, { friendly: false, life: 2.5, dig: 1 }));
@@ -204,20 +204,18 @@ class Boss {
     }
   }
   draw(g, t) {
-    const x = Math.round(this.x), y = Math.round(this.y);
+    // اسپرایت واقعی Terrorkopter از بازی بروفرس (۱۴۰×۸۴)
+    const img = Sprites.terrorkopter, sw = 140, sh = 84;
+    const x = Math.round(this.x + this.w / 2), y = Math.round(this.y + this.h);
     g.save();
-    g.translate(x + 40, y);
+    g.translate(x, y);
     g.scale(-this.dir, 1);              // دماغه رو به بازیکن
     if (this.flash > 0) g.filter = 'brightness(2.4)';
-    const r = (a, b, c, d, col) => { g.fillStyle = col; g.fillRect(a, b, c, d); };
-    const spin = Math.abs(Math.sin(t * 30)) * 44 + 8;
-    r(-spin, -6, spin * 2, 2, '#c9ced6'); r(-2, -5, 4, 7, '#2d3138');
-    r(-30, 2, 48, 24, '#4c5636'); r(-38, 8, 10, 16, '#4c5636'); r(-30, 2, 48, 4, '#6f7c4d'); r(-30, 22, 48, 4, '#343c24');
-    r(-36, 10, 16, 9, '#8fd4e8'); r(-34, 10, 4, 9, '#d6f4ff');
-    r(18, 8, 28, 7, '#434c30'); r(42, -2, 7, 18, '#4c5636'); r(45, -8, 2, 22, '#c9ced6');
-    r(-8, 10, 12, 12, '#a3281d'); r(-4, 13, 4, 6, '#e8d9b0');
-    r(-26, 31, 40, 3, '#23262b'); r(-18, 26, 3, 6, '#23262b'); r(4, 26, 3, 6, '#23262b');
-    r(-42, 25, 20, 5, '#1d1f23');
+    if (img && img.complete && img.naturalWidth) g.drawImage(img, -sw / 2, -sh, sw, sh);
+    else {                              // تا لود شدن تصویر
+      g.fillStyle = '#3a4030'; g.fillRect(-48, -46, 96, 46);
+      g.fillStyle = '#2e6d6a'; g.fillRect(-20, -40, 34, 22);
+    }
     g.restore();
   }
 }
