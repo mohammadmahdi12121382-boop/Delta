@@ -1,7 +1,7 @@
 {
-  "version": 20,
+  "version": 21,
   "minApp": 2,
-  "size": 186182,
-  "sha256": "f5d2c678a75ac078230cd83501e890cc2df87d630b0193eae83b81341262f2ac",
-  "notes": "v20: Broforce Terrorkopter boss helicopter, Huey rescue chopper"
+  "size": 182581,
+  "sha256": "d1232b62b4fb81f57e020a74fa92b7d515bb0410038ee77bb5cb634a2823d230",
+  "notes": "v21: boss helicopter now uses the correct side-view Terrorkopter sprite"
 }

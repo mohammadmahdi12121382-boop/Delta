@@ -20,7 +20,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
-      - run: node tools/release.js "v20: Broforce Terrorkopter boss + Huey rescue chopper"
+      - run: node tools/release.js "v21: correct side-view Terrorkopter sprite"
       - name: Commit and push update files
         run: |
           git config user.name "github-actions[bot]"
@@ -29,6 +29,6 @@ jobs:
           if git diff --cached --quiet; then
             echo "No changes to commit"
           else
-            git commit -m "release: v20 Terrorkopter boss, Huey rescue"
+            git commit -m "release: v21 Terrorkopter sprite"
             git push
           fi

@@ -185,7 +185,7 @@ class Boss {
     this.y += (hover + Math.sin(this.t * 2.4) * 8 - this.y) * dt * 1.5;
     this.cool -= dt;
     if (this.cool <= 0 && !p.dead) {
-      const gx = this.cx + this.dir * 26, gy = this.y + this.h - 10;
+      const gx = this.cx + this.dir * 20, gy = this.y + this.h - 6;
       if (this.mode === 0) {          // رگبار نشانه‌رو
         const a = Math.atan2(p.cy - gy, p.cx - gx) + rand(-0.09, 0.09);
         game.bullets.push(new Bullet(gx, gy, Math.cos(a) * 170, Math.sin(a) * 170, { friendly: false, life: 2.5, dig: 1 }));
@@ -205,7 +205,7 @@ class Boss {
   }
   draw(g, t) {
     // اسپرایت واقعی Terrorkopter از بازی بروفرس (۱۴۰×۸۴)
-    const img = Sprites.terrorkopter, sw = 140, sh = 84;
+    const img = Sprites.terrorkopter, sw = 114, sh = 81;
     const x = Math.round(this.x + this.w / 2), y = Math.round(this.y + this.h);
     g.save();
     g.translate(x, y);
