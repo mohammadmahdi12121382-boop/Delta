@@ -3,8 +3,9 @@
 class Game {
   constructor() { this.state = 'title'; this.time = 0; this.load(); }
 
-  load() {
-    const level = buildLevel1();
+  load(levelNo = 1, carry) {
+    const level = levelNo === 2 ? buildLevel2() : buildLevel1();
+    this.levelNo = levelNo; Render.setTheme(level.theme);
     this.level = level; this.world = level.world;
     Object.assign(this, {
       enemies: [], props: [], bullets: [], grenades: [], particles: [], bombs: [], pending: [], strikes: [],
@@ -18,9 +19,11 @@ class Game {
       else if (t.type === 'cage') { this.props.push(new Cage(x, y)); this.totalCages++; }
       else if (t.type === 'flag') this.props.push(new Flag(x, y));
       else if (t.type === 'boss') { this.boss = new Boss(x, y); this.enemies.push(this.boss); }
+      else if (t.type === 'worm') { this.boss = new Worm(x, y); this.enemies.push(this.boss); }
       else this.props.push(new Prop(t.type, x, y));
     }
-    this.player = new Player(this.checkpoint.x, this.checkpoint.y, Menu.startHero);
+    this.player = new Player(this.checkpoint.x, this.checkpoint.y, carry ? carry.hero : Menu.startHero);
+    if (carry) { this.score = carry.score; this.lives = Math.max(3, carry.lives); this.kills = carry.kills; this.rescued = carry.rescued; this.elapsed = carry.elapsed; this.totalCages += carry.totalCages; }
     this.camX = 0; this.camY = this.player.y - D.VIEW_H * 0.6;
   }
 
@@ -72,7 +75,8 @@ class Game {
     this.blasting = false;
     // آسیب انفجار به رئیس
     const b = this.boss;
-    if (b && !b.dead && b.dying < 0 && x > b.x - r * 0.6 && x < b.x + b.w + r * 0.6 && y > b.y - r * 0.6 && y < b.y + b.h + r * 0.6) b.hurt(9, 0, this);
+    if (b && b.blast) b.blast(x, y, r, this);
+    else if (b && !b.dead && b.dying < 0 && x > b.x - r * 0.6 && x < b.x + b.w + r * 0.6 && y > b.y - r * 0.6 && y < b.y + b.h + r * 0.6) b.hurt(9, 0, this);
     for (const o of this.props) if (!o.dead && o.shootable && near(o)) {
       o.hit(5, this);
       if (o.kind === 'barrel' && o.fuse >= 0) o.fuse = Math.min(o.fuse, rand(0.1, 0.22));   // زنجیرهٔ انفجار
@@ -108,12 +112,16 @@ class Game {
     if (this.particles.length < 900) this.particles.push({ x, y, vx, vy, color, life, max: life, size, grav });
   }
   debris(x, y, colors, n) { for (let i = 0; i < n; i++) this.particle(x + rand(-6, 6), y + rand(-6, 6), rand(-80, 80), rand(-150, 20), pick(colors), rand(0.4, 0.9), irand(2, 4), 600); }
-  blood(x, y, dir, n) {
+  blood(x, y, dir, n, cols) {
     for (let i = 0; i < n * 2; i++) {
       if (this.particles.length >= 900) break;
       const life = rand(0.4, 1.1);
-      this.particles.push({ x, y: y + rand(-4, 4), vx: dir * rand(20, 190) + rand(-50, 50), vy: rand(-220, 40), color: pick(['#d81c1c', '#b01212', '#7e0a0a']), life, max: life, size: pick([1, 2, 2, 3]), grav: 700, blood: true });
+      this.particles.push({ x, y: y + rand(-4, 4), vx: dir * rand(20, 190) + rand(-50, 50), vy: rand(-220, 40), color: pick(cols || ['#d81c1c', '#b01212', '#7e0a0a']), life, max: life, size: pick([1, 2, 2, 3]), grav: 700, blood: true });
     }
+  }
+  alienDie(b, dir) {
+    this.blood(b.cx, b.cy, dir, 16, ALIEN_BLOOD);
+    this.debris(b.cx, b.cy, ['#3c2f66', '#5a49a0', '#a8ff4a', '#7dff5a'], 12);
   }
   // بدن به تکه‌های کوچکِ همان پیکسل‌های خودش تقسیم می‌شود
   gib(body, kind, dir, burnt) {
@@ -245,11 +253,11 @@ class Game {
 
   bossDefeated() {
     this.say('رئیس نابود شد! خودت را به هلیکوپتر برسان', 4);
-    const x = 222 * D.TILE;
+    const rx = this.level.rescueX, x = rx * D.TILE;
     this.chopper = { x: x + 220, y: 11 * D.TILE, targetX: x };
     // اگر زیر نردبان خالی شده باشد، سکوی نجات ساخته می‌شود
-    for (let tx = 219; tx <= 225; tx++) this.world.set(tx, 18, T.STEEL);
-    for (let tx = 220; tx <= 224; tx++) for (let ty = 14; ty < 18; ty++) this.world.set(tx, ty, T.EMPTY);
+    for (let tx = rx - 3; tx <= rx + 3; tx++) this.world.set(tx, 18, T.STEEL);
+    for (let tx = rx - 2; tx <= rx + 2; tx++) for (let ty = 14; ty < 18; ty++) this.world.set(tx, ty, T.EMPTY);
     const p = this.player;
     if (!p.dead && this.world.rectSolid(p.x, p.y, p.w, p.h)) { p.y = 18 * D.TILE - p.h; p.vy = 0; }
   }
@@ -260,7 +268,12 @@ class Game {
     if (['title', 'heroes', 'update', 'pause'].includes(this.state)) return Menu.update(this);
     if (this.state === 'over' || this.state === 'win') {
       this.stateT += dt;
-      if (this.stateT > 1.2 && tapped) { this.load(); this.state = 'title'; }
+      if (this.stateT > 1.2 && tapped) {
+        if (this.state === 'win' && this.levelNo === 1) {
+          const c = { hero: this.player.hero, score: this.score, lives: this.lives, kills: this.kills, rescued: this.rescued, elapsed: this.elapsed, totalCages: this.totalCages };
+          this.load(2, c); this.state = 'play'; this.say('مرحلهٔ ۲: کندوی بیگانه', 4);
+        } else { this.load(); this.state = 'title'; }
+      }
       if (this.state === 'win') this.updateParticles(dt);
       return;
     }
@@ -282,7 +295,7 @@ class Game {
     this.bolts = this.bolts.filter(b => b.life > 0);
     // فقط موجودات نزدیک دوربین فعال‌اند
     for (const e of this.enemies) if (!e.dead && (e === this.boss || (e.x < camR + 60 && e.x > this.camX - 120))) e.update(edt, this);
-    if (this.boss && !this.boss.active && !this.boss.dead && p.cx > this.level.bossGate) { this.boss.active = true; this.say('هشدار: هلیکوپتر زرهی!', 3); }
+    if (this.boss && !this.boss.active && !this.boss.dead && p.cx > this.level.bossGate) { this.boss.active = true; this.say(this.level.bossMsg, 3); }
     for (const o of this.props) if (!o.dead && o.x < camR + 150 && o.x > this.camX - 200) o.update(dt, this);
     for (const b of this.bullets) b.update(b.friendly ? dt : edt, this);
     for (const g of this.grenades) g.update(dt, this);
@@ -328,7 +341,7 @@ class Game {
 
     // دوربین
     if (!p.dead && this.state === 'play') {
-      const tx = p.cx - D.viewW * 0.45 + p.dir * 36, ty = p.cy - D.VIEW_H * 0.55;
+      const tx = p.cx - D.viewW * 0.45 + p.dir * 36, ty = p.cy - D.VIEW_H * 0.55 - (this.boss && this.boss.big && this.boss.active ? 26 : 0);
       this.camX += (tx - this.camX) * Math.min(1, dt * 9);
       this.camY += (ty - this.camY) * Math.min(1, dt * 8);
     }
@@ -367,7 +380,7 @@ class Game {
     }
     const vis = o => o.x < cx + D.viewW + 40 && o.x + (o.w || 0) > cx - 40;
     for (const o of this.props) if (vis(o)) o.draw(g, this.time);
-    for (const e of this.enemies) if (vis(e) && (e !== this.boss || e.active)) e.draw(g, this.time);
+    for (const e of this.enemies) if ((vis(e) || e.big) && (e !== this.boss || e.active)) e.draw(g, this.time);
     if (this.chopper) this.drawChopper(g);
     this.player.draw(g);
     for (const b of this.bullets) b.draw(g);
@@ -398,7 +411,10 @@ class Game {
       }
       g.stroke();
     }
-    for (const b of this.bombs) { g.fillStyle = '#1b1b1f'; g.fillRect(b.x - 3, b.y - 4, 6, 8); g.fillStyle = '#e0392b'; g.fillRect(b.x - 3, b.y - 6, 6, 2); }
+    for (const b of this.bombs) {
+      if (b.acid) { g.fillStyle = '#3c8a2a'; g.fillRect(b.x - 4, b.y - 4, 8, 8); g.fillStyle = '#a8ff4a'; g.fillRect(b.x - 3, b.y - 3, 6, 6); g.fillStyle = '#e8ffb0'; g.fillRect(b.x - 2, b.y - 2, 2, 2); continue; }
+      g.fillStyle = '#1b1b1f'; g.fillRect(b.x - 3, b.y - 4, 6, 8); g.fillStyle = '#e0392b'; g.fillRect(b.x - 3, b.y - 6, 6, 2);
+    }
     for (const q of this.particles) {
       if (q.muzzle) {
         const z = q.size, d = q.dir;
@@ -448,11 +464,11 @@ class Game {
       Render.text(g, 'برای برگشت به منو لمس کن', mid, 165, 12, '#ffe14a');
     } else if (this.state === 'win') {
       dim(0.7);
-      Render.text(g, 'منطقه آزاد شد!', mid, 60, 24, '#ffe14a');
+      Render.text(g, this.levelNo === 1 ? 'مرحلهٔ ۱ تمام شد!' : 'منطقه آزاد شد!', mid, 60, 24, '#ffe14a');
       const m = Math.floor(this.elapsed / 60), s = String(Math.floor(this.elapsed % 60)).padStart(2, '0');
       [`امتیاز: ${this.score}`, `دشمنان: ${this.kills}`, `اسیران آزادشده: ${this.rescued} از ${this.totalCages}`, `زمان: ${m}:${s}`]
         .forEach((t, i) => Render.text(g, t, mid, 100 + i * 20, 12, '#fff'));
-      Render.text(g, 'برای برگشت به منو لمس کن', mid, 200, 12, '#8fe0ff');
+      Render.text(g, this.levelNo === 1 ? 'برای رفتن به مرحلهٔ بعد لمس کن' : 'برای برگشت به منو لمس کن', mid, 200, 12, '#8fe0ff');
     }
   }
 }

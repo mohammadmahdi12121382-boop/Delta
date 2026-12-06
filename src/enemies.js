@@ -5,31 +5,39 @@ const ENEMY_TYPES = {
   sniper: { hp: 1, speed: 0, range: 300, rate: 2.2, windup: 0.8, score: 150 },
   heavy: { hp: 14, speed: 22, range: 180, rate: 2.0, windup: 0.6, score: 400 },
   bomber: { hp: 1, speed: 34, range: 150, rate: 0, windup: 0.4, score: 150 },
+  // بیگانه‌ها؛ فقط حرکت و فیزیک خودشان را دارند
+  crawler: { hp: 2, speed: 88, range: 190, score: 120, alien: true, size: [16, 10] },
+  spitter: { hp: 3, speed: 0, range: 240, score: 200, alien: true, size: [16, 22] },
+  brute: { hp: 22, speed: 28, range: 230, score: 600, alien: true, size: [24, 26] },
+  floater: { hp: 1, speed: 50, range: 230, score: 150, alien: true, size: [14, 14] },
 };
+const ALIEN_BLOOD = ['#7dff5a', '#4aa83a', '#c8ff7a'];
 
 class Enemy extends Body {
   constructor(kind, x, floor) {
-    const heavy = kind === 'heavy';
-    super(x - (heavy ? 7.5 : 5.5), floor - (heavy ? 25 : 20), heavy ? 15 : 11, heavy ? 25 : 20);
+    const heavy = kind === 'heavy', sz = ENEMY_TYPES[kind].size;
+    super(x - (sz ? sz[0] / 2 : heavy ? 7.5 : 5.5), floor - (sz ? sz[1] : heavy ? 25 : 20), sz ? sz[0] : heavy ? 15 : 11, sz ? sz[1] : heavy ? 25 : 20);
     Object.assign(this, ENEMY_TYPES[kind]);
     this.kind = kind; this.dir = -1; this.state = 'idle'; this.timer = rand(0.5, 2); this.cool = 0;
     this.burst = 0; this.aim = 0; this.aimMax = 0.8; this.anim = 0; this.flash = 0; this.fuse = -1; this.maxFall = 0;
   }
   hurt(dmg, dir, game) {
     if (this.dead) return;
-    this.hp -= dmg; this.flash = 0.08;
-    game.blood(this.cx, this.cy, dir, 4); Sound.play('hit');
-    if (this.state === 'idle') { this.dir = -dir || this.dir; this.alert(); }
+    this.hp -= dmg; this.flash = 0.08; if (this.alien) this.kick = 3;
+    game.blood(this.cx, this.cy, dir, 4, this.alien && ALIEN_BLOOD); Sound.play('hit');
+    if (this.state === 'idle') { this.dir = -dir || this.dir; if (this.alien) { this.state = 'alert'; this.timer = 0.4; } else this.alert(); }
     if (this.hp <= 0) this.die(dir, game);
   }
   die(dir, game) {
     if (this.dead) return;
     this.dead = true; game.score += this.score; game.kills++;
     // جنازه می‌ماند؛ فقط انفجار همان لحظه تکه‌تکه‌اش می‌کند
-    if (this.kind !== 'bomber' && !game.blasting) { game.corpse(this, this.kind, dir, this.burning > 0); game.blood(this.cx, this.cy, dir, 14); }
+    if (this.alien) game.alienDie(this, dir);
+    else if (this.kind !== 'bomber' && !game.blasting) { game.corpse(this, this.kind, dir, this.burning > 0); game.blood(this.cx, this.cy, dir, 14); }
     else game.gib(this, this.kind, dir);
     game.freeze = Math.max(game.freeze, 0.025);
     if (this.kind === 'bomber') game.pending.push({ t: 0.1, x: this.cx, y: this.cy, r: 40 });
+    if (this.kind === 'floater') game.pending.push({ t: 0.05, x: this.cx, y: this.cy, r: 34 });
   }
   ignite(game) {
     if (this.dead || this.burning > 0) return;
@@ -64,7 +72,74 @@ class Enemy extends Body {
     for (let s = 12; s < Math.abs(dx); s += 8) if (game.world.solidAt(this.cx + sign(dx) * s, this.y + 8)) return false;
     return true;
   }
+  // رفتار بیگانه‌ها: خزنده می‌جهد و از دیوار بالا می‌رود، تف‌انداز اسید پرتابی می‌زند،
+  // غول بعد از هشدار با سرعت می‌دود و زمین را می‌شکند، بادکنکی شناور می‌آید و منفجر می‌شود
+  alienUpdate(dt, game) {
+    if (this.burning > 0) return this.panic(dt, game);
+    const p = game.player, w = game.world, k = this.kind;
+    this.flash -= dt; this.cool -= dt; this.timer -= dt; this.anim += dt * 8; this.kick = Math.max(0, (this.kick || 0) - dt * 30);
+    const dx = p.cx - this.cx, dy = p.cy - this.cy, dist = Math.hypot(dx, dy);
+    const aware = !p.dead && p.cloakT <= 0 && dist < this.range && Math.abs(dy) < (k === 'floater' ? 240 : 80);
+    const wasWall = this.hitWall;
+    this.vx = 0;
+    if (k === 'crawler') {
+      if (this.leapT > 0) { this.leapT -= dt; this.vx = this.leapDir * 175; }
+      else if (aware || (this.state === 'alert' && dist < this.range * 1.4 && !p.dead)) {
+        this.state = 'alert'; this.dir = sign(dx) || this.dir; this.vx = this.dir * this.speed;
+        if (this.onGround && Math.abs(dx) < 75 && Math.abs(dy) < 45 && this.cool <= 0) { this.vy = -290; this.leapT = 0.45; this.leapDir = this.dir; this.cool = 1.3; Sound.play('hiss'); }
+      } else {
+        this.state = 'idle';
+        if (this.timer <= 0) { this.timer = rand(1, 2.5); this.walking = Math.random() < 0.6; if (Math.random() < 0.5) this.dir *= -1; }
+        if (this.walking) this.walk(this.speed * 0.4, w, true);
+      }
+    } else if (k === 'spitter') {
+      if (!p.dead) this.dir = sign(dx) || this.dir;
+      if (this.state === 'idle' && aware && this.cool <= 0) { this.state = 'alert'; this.timer = 0.7; Sound.play('alert'); }
+      else if (this.state === 'alert' && this.timer <= 0) {
+        const sx = this.cx + this.dir * 8, sy = this.y + 5, T0 = clamp(dist / 200, 0.45, 1.3);
+        for (const m of [0.88, 1.12]) {
+          const T = T0 * m;
+          game.bombs.push({ x: sx, y: sy, vx: (p.cx - sx) / T, vy: ((p.cy - sy) - 0.5 * 420 * T * T) / T, acid: true });
+        }
+        game.muzzle(sx + this.dir * 6, sy, this.dir, 7); Sound.play('hiss'); this.state = 'idle'; this.cool = 1.8; this.kick = 4;
+      }
+    } else if (k === 'brute') {
+      if (this.state === 'idle') {
+        if (aware) { this.state = 'alert'; this.timer = 0.8; this.dir = sign(dx) || this.dir; Sound.play('alert'); }
+        else if (this.timer <= 0) { this.timer = rand(1, 2.5); this.walking = Math.random() < 0.6; if (Math.random() < 0.5) this.dir *= -1; }
+        else if (this.walking) this.walk(this.speed * 0.6, w, true);
+      } else if (this.state === 'alert') {
+        this.vx = 0; this.shake = rand(-1, 1);
+        if (this.timer <= 0) { this.state = 'charge'; this.timer = 1.6; }
+      } else if (this.state === 'charge') {
+        this.vx = this.dir * 215;
+        const fx = Math.floor((this.cx + this.dir * (this.w / 2 + 4)) / D.TILE);
+        for (let ty = Math.floor(this.y / D.TILE); ty <= Math.floor((this.y + this.h - 1) / D.TILE); ty++) w.damage(fx, ty, 2, game);
+        if (Math.random() < 0.5) game.dust(this.cx - this.dir * 8, this.y + this.h, 1);
+        if (this.hitWall || this.timer <= 0) {
+          if (this.hitWall) { game.shake(4); Sound.play('boom'); }
+          this.state = 'stun'; this.timer = 1.2; this.vy = -150;
+        }
+      } else if (this.state === 'stun') { this.vx = 0; if (this.timer <= 0) { this.state = 'idle'; this.timer = 1; } }
+    } else {                                                 // floater
+      if (this.fuse >= 0) { this.fuse -= dt; this.flash = (this.fuse * 20 | 0) % 2 ? 0.05 : 0; if (this.fuse < 0) this.die(0, game); }
+      else if (aware || this.state === 'alert') {
+        this.state = 'alert'; this.dir = sign(dx) || this.dir;
+        const a = Math.atan2(dy - 4, dx);
+        this.vx = Math.cos(a) * this.speed; this.vy = Math.sin(a) * this.speed + Math.sin(this.anim * 0.7) * 14;
+        if (dist < 24) this.fuse = 0.35;
+      } else { this.vx = Math.sin(this.anim * 0.2) * 12; this.vy = Math.sin(this.anim * 0.5) * 14; }
+    }
+    // برخورد با بازیکن کشنده است
+    if (!p.dead && this.fuse < 0 && k !== 'spitter' && overlap({ x: this.x + 1, y: this.y + 1, w: this.w - 2, h: this.h - 2 }, p)) p.hurt(game);
+    if (this.knock) { this.vx += this.knock; this.knock *= Math.max(0, 1 - dt * 7); if (Math.abs(this.knock) < 8) this.knock = 0; }
+    if (k === 'crawler' && wasWall && !(this.leapT > 0) && p.cy < this.cy - 6 && this.state === 'alert') { this.vy = -110; this.vx = this.dir * 30; }   // از دیوار بالا می‌رود
+    else if (k !== 'floater') this.fall(dt);
+    this.move(w, dt);
+    if (this.y > w.h * D.TILE) this.dead = true;
+  }
   update(dt, game) {
+    if (this.alien) return this.alienUpdate(dt, game);
     if (this.burning > 0) return this.panic(dt, game);
     const p = game.player, w = game.world;
     this.flash -= dt; this.cool -= dt; this.timer -= dt; this.kick = Math.max(0, (this.kick || 0) - dt * 30);
@@ -128,7 +203,24 @@ class Enemy extends Body {
     }
     this.vx = this.dir * speed;
   }
+  drawAlien(g) {
+    const img = Sprites.alien(this.kind, Math.floor(this.anim) % 2);
+    g.save();
+    g.translate(Math.round(this.cx + (this.shake || 0)), Math.round(this.y + this.h));
+    g.scale(this.dir, 1);
+    if (this.flash > 0) g.filter = 'brightness(3)';
+    else if (this.burning > 0) g.filter = 'brightness(.55) sepia(1) saturate(4)';
+    else if (this.state === 'stun') g.filter = 'brightness(.6) saturate(.5)';
+    g.drawImage(img, -Math.round(this.w / 2) - 2 - (this.kick || 0), -img.height + 4);
+    g.restore();
+    if (this.state === 'alert' && this.kind !== 'crawler' && this.kind !== 'floater' || this.fuse >= 0) {
+      const x = Math.round(this.cx), y = Math.round(this.y) - 20;
+      g.fillStyle = '#fff'; g.fillRect(x - 7, y, 14, 14); g.fillRect(x - 2, y + 14, 3, 2);
+      g.fillStyle = '#111'; g.fillRect(x - 1, y + 2, 3, 6); g.fillRect(x - 1, y + 10, 3, 2);
+    }
+  }
   draw(g) {
+    if (this.alien) return this.drawAlien(g);
     const heavy = this.kind === 'heavy';
     const pose = poseOf(this, this.anim, false, 0, 0);
     g.save();

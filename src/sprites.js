@@ -20,9 +20,15 @@ const Sprites = (() => {
       g.drawImage(src, 0, 0);
     });
   }
+  let themeTint = null;
+  function setTheme(c) { themeTint = c; for (const k of [...cache.keys()]) if (/^(tile|back)/.test(k)) cache.delete(k); }
   function get(key, w, h, draw, lined) {
     let s = cache.get(key);
-    if (!s) { s = make(w, h, draw); if (lined) s = outline(s); cache.set(key, s); }
+    if (!s) {
+      s = make(w, h, draw); if (lined) s = outline(s);
+      if (themeTint && /^(tile|back)/.test(key)) { const g = s.getContext('2d'); g.globalCompositeOperation = 'source-atop'; g.fillStyle = themeTint; g.fillRect(0, 0, s.width, s.height); }
+      cache.set(key, s);
+    }
     return s;
   }
 
@@ -240,5 +246,30 @@ const Sprites = (() => {
     for (let x = 1; x < 28; x += 6) { r(x, 4, 2, 24, '#9aa2ad'); r(x + 1, 4, 1, 24, '#5c636d'); }
   });
 
-  return { tint, man, arm, knife, tile, palm, bush, ladder, backWall, backWood, barrel, propane, crate, cage, LOOKS };
+  // بیگانه‌ها (طرح اختصاصی دلتا)؛ نگاهشان به راست است
+  const alien = (kind, fr) => get(`alien:${kind}:${fr}`, 36, 34, r => {
+    const o = 2;                                           // حاشیه برای خط دور
+    const R = (x, y, w, h, c) => r(x + o, y + o, w, h, c);
+    if (kind === 'crawler') {
+      R(0, 6, 5, 2, '#3c2f66'); R(4, 3, 12, 7, '#3c2f66'); R(5, 2, 10, 2, '#5a49a0'); R(14, 4, 5, 5, '#3c2f66'); R(17, 5, 2, 2, '#7dffb0');
+      R(6, 0, 2, 3, '#8a78d8'); R(10, 0, 2, 3, '#8a78d8');
+      const s = fr ? 2 : 0; R(4 + s, 10, 2, 3, '#2a2048'); R(9 - s, 10, 2, 3, '#2a2048'); R(14 + s, 10, 2, 3, '#2a2048');
+    } else if (kind === 'spitter') {
+      const p = fr ? 1 : 0;
+      R(4, 20, 14, 4, '#3a2c66'); R(7, 10, 8, 11, '#4a3a7a');
+      R(4 - p, 2 - p, 14 + p * 2, 10 + p, '#5d4a9a'); R(5, 2 - p, 12, 2, '#7a66b8');
+      R(15, 5, 7 + p, 5 + p, '#1a0f2e'); R(17, 6, 3, 3, '#a8ff4a'); R(7, 4, 2, 2, '#a8ff4a'); R(11, 7, 2, 2, '#a8ff4a');
+    } else if (kind === 'brute') {
+      R(6, 6, 20, 16, '#33264f'); R(8, 10, 16, 2, '#5a49a0'); R(8, 15, 16, 2, '#5a49a0');
+      R(4, 3, 6, 6, '#6a56b0'); R(22, 3, 6, 6, '#6a56b0'); R(20, 2, 10, 9, '#33264f'); R(26, 0, 4, 4, '#d8d0f0'); R(25, 5, 3, 2, '#ff5a3a');
+      R(24, 12, 8, 5, '#33264f'); R(30, 11, 2, 2, '#e8e0ff'); R(30, 15, 2, 2, '#e8e0ff');
+      const s = fr ? 2 : 0; R(8 + s, 22, 6, 8, '#271c40'); R(18 - s, 22, 6, 8, '#271c40');
+    } else {                                                // floater
+      const b = fr ? 1 : 0;
+      R(3, 3, 12, 11, '#b05a9a'); R(4, 2, 10, 2, '#d88ac0'); R(5, 5, 2, 2, '#ffd0f0'); R(11, 6, 3, 3, '#fff0a0');
+      R(5, 14, 2, 4 + b, '#8a3c7a'); R(9, 14, 2, 4 - b, '#8a3c7a'); R(12, 14, 2, 4 + b, '#8a3c7a');
+    }
+  }, true);
+
+  return { setTheme, alien, tint, man, arm, knife, tile, palm, bush, ladder, backWall, backWood, barrel, propane, crate, cage, LOOKS };
 })();
