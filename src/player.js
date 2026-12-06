@@ -2,13 +2,13 @@
 /* قهرمان‌ها: هر کدام سلاح، لگد، مهارت ویژه و ویژگی خودش را دارد.
    recoil = سرعت پرتاب به عقب با هر شلیک، kick = عقب‌رفتن تصویر سلاح */
 const HEROES = {
-  raad:   { name: 'رامبو',   gun: 'مسلسل',       trait: 'تیرانداز سریع',     sp: 'نارنجک',      rate: 0.1,  special: 'grenade',   ammo: 3, speed: 156, recoil: 26,  kick: 3, shake: 1.2 },
+  raad:   { name: 'رعد',   gun: 'مسلسل',       trait: 'تیرانداز سریع',     sp: 'نارنجک',      rate: 0.1,  special: 'grenade',   ammo: 3, speed: 156, recoil: 26,  kick: 3, shake: 1.2 },
   kooh:   { name: 'کوه',   gun: 'ساچمه‌ای',     trait: 'مشت سنگ‌شکن',       sp: 'دینامیت',     rate: 0.55, special: 'dynamite',  ammo: 3, speed: 128, recoil: 170, kick: 7, shake: 4 },
   shoale: { name: 'شعله',  gun: 'شعله‌افکن',    trait: 'پرواز با جت‌پک',     sp: 'بمب آتش‌زا',  rate: 0.04, special: 'firebomb',  ammo: 3, speed: 144, recoil: 5,   kick: 1, shake: 0.4 },
   tir:    { name: 'تیر',   gun: 'بازوکا',       trait: 'لگد شدید',          sp: 'حملهٔ هوایی', rate: 0.8,  special: 'airstrike', ammo: 2, speed: 132, recoil: 230, kick: 9, shake: 4 },
   sayeh:  { name: 'تیغه',  gun: 'شمشیر',        trait: 'پرش دوتایی',        sp: 'یورش',        rate: 0.24, special: 'dash',      ammo: 4, speed: 168, recoil: 0,   kick: 0, shake: 0.5 },
   oghab:  { name: 'عقاب',  gun: 'تک‌تیر',       trait: 'تیر نفوذی',         sp: 'نارنجک',      rate: 0.75, special: 'grenade',   ammo: 3, speed: 138, recoil: 140, kick: 8, shake: 3 },
-  nila:   { name: 'دای-هارد',  gun: 'دو تپانچه',    trait: 'شلیک پشت‌سرهم',     sp: 'کند کردن زمان', rate: 0.08, special: 'slow',    ammo: 2, speed: 162, recoil: 8,   kick: 3, shake: 0.8 },
+  nila:   { name: 'نیلا',  gun: 'دو تپانچه',    trait: 'شلیک پشت‌سرهم',     sp: 'کند کردن زمان', rate: 0.08, special: 'slow',    ammo: 2, speed: 162, recoil: 8,   kick: 3, shake: 0.8 },
   poolad: { name: 'پولاد', gun: 'گوی انرژی',    trait: 'گوی کمانه‌کننده',    sp: 'سپر انرژی',   rate: 0.4,  special: 'shield',    ammo: 2, speed: 130, recoil: 70,  kick: 5, shake: 2 },
   meh:    { name: 'مه',    gun: 'خنجر پرتابی',  trait: 'بی‌صدا',             sp: 'نامرئی شدن',  rate: 0.2,  special: 'cloak',     ammo: 2, speed: 164, recoil: 0,   kick: 2, shake: 0 },
   azar:   { name: 'آذرخش', gun: 'تفنگ صاعقه',   trait: 'برق زنجیره‌ای',      sp: 'موج ضربه',    rate: 0.35, special: 'shock',     ammo: 3, speed: 148, recoil: 30,  kick: 4, shake: 2 },
@@ -233,7 +233,7 @@ class Player extends Body {
     else if (this.landT > 0) g.scale(1.12, 0.9);
     // لگد: تنه کمی به عقب خم می‌شود
     if (this.kick > 2) { g.translate(-this.kick * 0.35, 0); g.rotate(-this.kick * 0.016); }
-    g.drawImage(Sprites.man(this.hero, pose), -18, -33, 40, 34);
+    g.drawImage(Sprites.man(this.hero, pose), -18, -33);
 
     const bob = pose === 'land' ? 3 : (pose === 'run1' || pose === 'run3' || pose === 'idle1') ? 1 : 0;
     g.translate(-3, -15 + bob);                    // شانه
@@ -246,19 +246,19 @@ class Player extends Body {
         g.beginPath(); g.arc(2, 0, 17, -1.3, a + 0.2); g.stroke();
       }
       g.rotate(a);
-      g.drawImage(Sprites.arm('hostage'), -8, -8, 48, 22);
-      if (!this.throwing) { g.rotate(-0.1); g.drawImage(Sprites.knife(), 0, 5, 14, 7); }
+      g.drawImage(Sprites.arm('hostage'), -8, -8);
+      if (!this.throwing) { g.rotate(-0.1); g.drawImage(Sprites.knife(), 0, 5); }
     } else if (this.slashT > 0) {
       const a = -2 + 3 * (1 - Math.max(0, this.slashT) / 0.18);
       g.strokeStyle = 'rgba(160,255,240,.85)'; g.lineWidth = 4;
       g.beginPath(); g.arc(2, 0, 26, -1.8, Math.min(a, 1.1)); g.stroke();
       g.rotate(Math.min(a, 1));
-      g.drawImage(Sprites.arm(this.hero), -8, -11, 48, 22);
+      g.drawImage(Sprites.arm(this.hero), -8, -11);
     } else {
       const climbRaise = this.climbing ? -1.2 + ((this.anim | 0) % 2) * 0.4 : 0;
       g.rotate(climbRaise - this.kick * 0.03);
       const empty = this.climbing || (this.hero === 'hunter' && game_spearOut());
-      g.drawImage(Sprites.arm(empty ? 'hostage' : this.hero), -8 - this.kick, -8, 48, 22);
+      g.drawImage(Sprites.arm(empty ? 'hostage' : this.hero), -8 - this.kick, -8);
     }
     g.restore();
     if (this.swing) {                                  // رد ضربه
@@ -267,7 +267,7 @@ class Player extends Body {
       g.strokeStyle = s.color; g.globalAlpha = 0.9 - k * 0.5; g.lineWidth = 4;
       g.beginPath(); g.arc(0, 0, s.r, -1.4, -1.4 + 2.8 * Math.min(1, k * 1.6)); g.stroke(); g.restore();
     }
-    if (this.beam) for (const off of [0, 3]) for (const [c, wd] of [['rgba(255,30,40,.85)', 2.5], ['#ffd8d8', 1]]) {
+    if (this.beam) for (const off of [0, 3]) for (const [c, wd] of [['rgba(255,70,20,.8)', 2.5], ['#fff0c0', 1]]) {
       g.strokeStyle = c; g.lineWidth = wd; g.beginPath(); g.moveTo(this.beam.x, this.beam.y + off); g.lineTo(this.beam.tx, this.beam.ty + off); g.stroke();
     }
     if (this.charge >= 0.28) { g.fillStyle = (this.charge * 12 | 0) % 2 ? '#fff' : '#ffb020'; g.fillRect(this.cx - 6, this.y + this.h + 3, 12, 2); }

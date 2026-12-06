@@ -19,8 +19,8 @@ const Menu = {
     const mid = D.viewW / 2;
     const b = (id, label, y, x = mid, w = 150) => ({ id, label, x: x - w / 2, y, w, h: 23 });
     if (game.state === 'title') return [
-      b('start', 'شروع بازی', 108), b('heroes', 'قهرمان‌ها و راهنما', 135),
-      b('update', 'به‌روزرسانی بازی', 162), b('sound', Sound.muted ? 'صدا: خاموش' : 'صدا: روشن', 189)];
+      b('start', 'شروع بازی', 90), b('start2', 'مرحلهٔ ۲: کندوی بیگانه', 116), b('heroes', 'قهرمان‌ها و راهنما', 142),
+      b('update', 'به‌روزرسانی بازی', 168), b('sound', Sound.muted ? 'صدا: خاموش' : 'صدا: روشن', 194)];
     if (game.state === 'pause') return [
       b('resume', 'ادامه', 84), b('restart', 'شروع دوباره', 111),
       b('sound', Sound.muted ? 'صدا: خاموش' : 'صدا: روشن', 138), b('menu', 'منوی اصلی', 165)];
@@ -46,13 +46,14 @@ const Menu = {
     if (id.startsWith('pick:')) { this.startHero = id.slice(5); return; }
     if (id === 'page') { this.page = (this.page + 1) % Math.ceil(Object.keys(HEROES).length / 8); return; }
     if (id === 'start') { game.load(); game.state = 'play'; game.say('قفس‌ها را با شلیک بشکن و گروگان‌ها را نجات بده', 4); goFullscreen(); }
+    else if (id === 'start2') { game.load(2); game.state = 'play'; game.say('مرحلهٔ ۲: کندوی بیگانه', 4); goFullscreen(); }
     else if (id === 'heroes') game.state = 'heroes';
     else if (id === 'update') { game.state = 'update'; Updater.check(); }
     else if (id === 'check') Updater.check();
     else if (id === 'install') Updater.install();
     else if (id === 'sound') Sound.toggle();
     else if (id === 'resume') game.state = 'play';
-    else if (id === 'restart') { game.load(); game.state = 'play'; }
+    else if (id === 'restart') { game.load(game.levelNo); game.state = 'play'; }
     else if (id === 'menu') { game.load(); game.state = 'title'; }
   },
 
@@ -72,8 +73,6 @@ const Menu = {
       g.fillStyle = '#19b3a6'; g.beginPath(); g.moveTo(mid, 8); g.lineTo(mid + 18, 38); g.lineTo(mid - 18, 38); g.fill();
       g.fillStyle = '#0b1218'; g.beginPath(); g.moveTo(mid, 20); g.lineTo(mid + 8, 33); g.lineTo(mid - 8, 33); g.fill();
       text(g, 'DELTA STRIKE', mid, 55, 26, '#ffe14a');
-      const ids = Object.keys(HEROES), gap = Math.min(46, (W - 36) / ids.length);
-      ids.forEach((h, i) => Render.hero(g, h, mid + (i - (ids.length - 1) / 2) * gap - 5, 100, 1));
       text(g, `نسخه ${D.VERSION}`, W - 8, H - 10, 8, '#9fb2c2', 'right');
     } else if (game.state === 'pause') text(g, 'توقف', mid, 55, 22, '#ffe14a');
     else if (game.state === 'heroes') {

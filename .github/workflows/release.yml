@@ -20,7 +20,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
-      - run: node tools/release.js "v25: hero walk, jump and landing animation"
+      - run: node tools/release.js "نسخهٔ جدید بازی"
       - name: Commit and push update files
         run: |
           git config user.name "github-actions[bot]"
@@ -29,6 +29,6 @@ jobs:
           if git diff --cached --quiet; then
             echo "No changes to commit"
           else
-            git commit -m "release: v24 hero sprites"
+            git commit -m "release: auto update files"
             git push
           fi

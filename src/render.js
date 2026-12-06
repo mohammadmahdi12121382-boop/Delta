@@ -2,6 +2,15 @@
 /* رسم پس‌زمینهٔ چندلایه، زمین، و رابط کاربری */
 const Render = (() => {
   let layers = null;
+  const THEMES = {
+    jungle: { sky: ['#58a6e8', '#9fd0ee'], hills: ['#3d6f9e', '#2c5378', '#1f3c53'], palms: [7, 6, 8], clouds: true, g0: '#3f7a22', g1: '#4f8f27', g2: '#8fd13c', tint: null },
+    hive: { sky: ['#120a24', '#4a2250'], hills: ['#4a2a6a', '#34194f', '#220f38'], palms: [0, 0, 0], clouds: false, g0: '#5a2a7a', g1: '#7a3f9f', g2: '#d070f0', tint: 'rgba(120,40,160,.32)' },
+  };
+  let TH = THEMES.jungle, THN = 'jungle';
+  function setTheme(n) {
+    if (n === THN && layers) return;
+    THN = n; TH = THEMES[n]; Sprites.setTheme(TH.tint); init();
+  }
   function silhouettes(color, base, amp, palms, seed) {
     const c = document.createElement('canvas'); c.width = 512; c.height = D.VIEW_H;
     const g = c.getContext('2d'); g.fillStyle = color;
@@ -22,18 +31,25 @@ const Render = (() => {
   }
   function init() {
     layers = [
-      { img: silhouettes('#3d6f9e', 95, 24, 7, 3), p: 0.15 },
-      { img: silhouettes('#2c5378', 70, 22, 6, 11), p: 0.3 },
-      { img: silhouettes('#1f3c53', 38, 18, 8, 29), p: 0.5 },
+      { img: silhouettes(TH.hills[0], 95, 24, TH.palms[0], 3), p: 0.15 },
+      { img: silhouettes(TH.hills[1], 70, 22, TH.palms[1], 11), p: 0.3 },
+      { img: silhouettes(TH.hills[2], 38, 18, TH.palms[2], 29), p: 0.5 },
     ];
   }
   function background(g, camX, camY) {
     const W = D.viewW, H = D.VIEW_H;
     const sky = g.createLinearGradient(0, 0, 0, H);
-    sky.addColorStop(0, '#58a6e8'); sky.addColorStop(1, '#9fd0ee');
+    sky.addColorStop(0, TH.sky[0]); sky.addColorStop(1, TH.sky[1]);
     g.fillStyle = sky; g.fillRect(0, 0, W, H);
+    if (!TH.clouds) {                                      // هاگ‌های درخشان
+      const tt = Date.now() / 1000;
+      for (let i = 0; i < 36; i++) {
+        const x = ((hash(i, 5) * 900 - camX * 0.1 + Math.sin(tt * 0.5 + i) * 8) % 480 + 480) % 480, y = (hash(i, 6) * H + tt * (6 + hash(i, 7) * 10)) % H;
+        g.fillStyle = i % 3 ? 'rgba(160,255,120,.5)' : 'rgba(220,140,255,.5)'; g.fillRect(Math.round(x), Math.round(y), 2, 2);
+      }
+    }
     g.fillStyle = 'rgba(255,255,255,.35)';
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < (TH.clouds ? 5 : 0); i++) {
       const x = ((i * 160 - camX * 0.05) % 800 + 800) % 800 - 100, y = 20 + (i * 37) % 60;
       g.fillRect(x, y, 70, 12); g.fillRect(x + 14, y - 8, 36, 8);
     }
@@ -62,14 +78,14 @@ const Render = (() => {
           if (hash(x, y + 3) > 0.7) { g.fillRect(px + 4, py + 6, 8, 4); g.fillStyle = '#6a6d58'; g.fillRect(px + 5, py + 7, 6, 2); }
           if (hash(x + 5, y) > 0.72) for (let k = 0; k < 3; k++) {
             const fx = px + 2 + k * 5, fh = 3 + Math.floor(hash(x + k, y) * 4);
-            g.fillStyle = '#3f7a22'; g.fillRect(fx, py - fh, 1, fh); g.fillStyle = k % 2 ? '#e0402c' : '#f26a2c'; g.fillRect(fx - 1, py - fh - 2, 3, 2);
+            g.fillStyle = TH.g0; g.fillRect(fx, py - fh, 1, fh); g.fillStyle = k % 2 ? '#e0402c' : '#f26a2c'; g.fillRect(fx - 1, py - fh - 2, 3, 2);
           }
-          g.fillStyle = '#4f8f27'; g.fillRect(px, py, S, 4);
-          g.fillStyle = '#8fd13c'; g.fillRect(px, py - 1, S, 2);
+          g.fillStyle = TH.g1; g.fillRect(px, py, S, 4);
+          g.fillStyle = TH.g2; g.fillRect(px, py - 1, S, 2);
           for (let k = 0; k < 4; k++) {
             const r = hash(x * 4 + k, y);
-            g.fillStyle = '#8fd13c'; g.fillRect(px + k * 4 + 1, py - 1 - Math.floor(r * 4), 1, Math.floor(r * 4));
-            g.fillStyle = '#4f8f27'; g.fillRect(px + k * 4 + 2, py + 3, 2, Math.floor(r * 5));
+            g.fillStyle = TH.g2; g.fillRect(px + k * 4 + 1, py - 1 - Math.floor(r * 4), 1, Math.floor(r * 4));
+            g.fillStyle = TH.g1; g.fillRect(px + k * 4 + 2, py + 3, 2, Math.floor(r * 5));
           }
         }
         if (world.get(x, y + 1) === T.EMPTY && hash(x, y + 9) > 0.55) { g.fillStyle = '#3f6a22'; g.fillRect(px + 4, py + S, 2, 3 + Math.floor(hash(y, x) * 7)); }
@@ -100,7 +116,7 @@ const Render = (() => {
     const p = game.player, W = D.viewW, H = D.VIEW_H;
     g.fillStyle = 'rgba(0,0,0,.65)'; g.fillRect(4, 4, 112, 26);
     g.fillStyle = '#2f8fe0'; g.fillRect(4, 4, 112, 1); g.fillRect(4, 29, 112, 1);
-    Sprites.icon(g, p.hero, 5, 6, 24, 20);
+    g.drawImage(Sprites.man(p.hero, 'idle0'), 9, 0, 21, 17, 5, 6, 24, 20);
     for (let i = 0; i < p.ammo; i++) { g.fillStyle = '#e9edf2'; g.fillRect(31 + i * 6, 8, 3, 8); g.fillStyle = '#f2b63a'; g.fillRect(31 + i * 6, 8, 3, 2); }
     text(g, `جان ${game.lives}`, 112, 23, 9, '#fff', 'right');
     const H_ = HEROES[p.hero];
@@ -149,7 +165,7 @@ const Render = (() => {
   // قهرمان کامل (بدن + سلاح) با کف پا در (x, y)
   function hero(g, id, x, y, s) {
     g.save(); g.translate(x, y); g.scale(s, s);
-    g.drawImage(Sprites.man(id, 'idle0'), -18, -33, 40, 34);
+    g.drawImage(Sprites.man(id, 'idle0'), -18, -33);
     g.drawImage(Sprites.arm(id), -10, -22, 39, 18);
     g.restore();
   }
@@ -157,7 +173,16 @@ const Render = (() => {
     for (const d of list) {
       const px = d.x * D.TILE, base = d.y * D.TILE;
       if (px < camX - 100 || px > camX + D.viewW + 80 || !world.get(d.x, d.y)) continue;
-      if (d.kind === 'palm') g.drawImage(Sprites.palm(d.v), px - 40, base - 119);
+      if (d.kind === 'pod') {                                // تخم‌های کندو
+        const h = 16 + d.v * 5, p = (Date.now() / 600 + d.x) % 6.28;
+        g.fillStyle = '#1a0f2e'; g.fillRect(px - 6, base - h, 12, h); g.fillRect(px - 4, base - h - 2, 8, 2);
+        g.fillStyle = '#6a3f9f'; g.fillRect(px - 5, base - h + 1, 10, h - 1); g.fillStyle = '#8a5fc0'; g.fillRect(px - 4, base - h + 2, 3, h - 4);
+        g.fillStyle = Math.sin(p) > 0 ? '#c8ff7a' : '#8adf4a'; g.fillRect(px + 1, base - h + 5, 3, 3);
+      } else if (d.kind === 'spore') {
+        g.fillStyle = '#2a1648'; g.fillRect(px - 1, base - 6 - d.v * 2, 2, 6 + d.v * 2);
+        g.fillStyle = d.v % 2 ? '#b8ff6a' : '#e090ff'; g.fillRect(px - 3, base - 8 - d.v * 2, 6, 3); g.fillRect(px - 2, base - 9 - d.v * 2, 4, 1);
+      }
+      else if (d.kind === 'palm') g.drawImage(Sprites.palm(d.v), px - 40, base - 119);
       else g.drawImage(Sprites.bush(d.v), px - 4, base - 13);
     }
   }
@@ -175,5 +200,5 @@ const Render = (() => {
     }
   }
 
-  return { init, background, terrain, hud, text, hero, decor, rain };
+  return { init, setTheme, background, terrain, hud, text, hero, decor, rain };
 })();
