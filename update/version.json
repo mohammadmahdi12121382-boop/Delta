@@ -1,7 +1,7 @@
 {
-  "version": 23,
+  "version": 24,
   "minApp": 2,
-  "size": 195050,
-  "sha256": "5e8834415171fdbf06a7744bca97a58a70d516954f993c50dd9a68fa2ae4cd34",
-  "notes": "v23: rope ladder now hangs from the chopper door"
+  "size": 225354,
+  "sha256": "f6bb996771757877241be05de7c9aaae36723a2334e3c54e2dcaaf3e7897e304",
+  "notes": "v24: heroes now use Broforce character sprites"
 }

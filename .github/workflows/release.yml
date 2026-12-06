@@ -20,7 +20,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
-      - run: node tools/release.js "v23: ladder hangs from the chopper door"
+      - run: node tools/release.js "v24: Broforce character sprites for heroes"
       - name: Commit and push update files
         run: |
           git config user.name "github-actions[bot]"
@@ -29,6 +29,6 @@ jobs:
           if git diff --cached --quiet; then
             echo "No changes to commit"
           else
-            git commit -m "release: v23 ladder position"
+            git commit -m "release: v24 hero sprites"
             git push
           fi
