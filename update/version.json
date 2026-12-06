@@ -1,7 +1,7 @@
 {
-  "version": 21,
+  "version": 22,
   "minApp": 2,
-  "size": 182581,
-  "sha256": "d1232b62b4fb81f57e020a74fa92b7d515bb0410038ee77bb5cb634a2823d230",
-  "notes": "v21: boss helicopter now uses the correct side-view Terrorkopter sprite"
+  "size": 195049,
+  "sha256": "53b04f037d36eb5d7b0a107bd6874693b8b63cd3f010cdae87a0c5ec052adc81",
+  "notes": "v22: rescue chopper uses the real Broforce helicopter sprite"
 }
