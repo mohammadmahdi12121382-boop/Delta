@@ -1,7 +1,7 @@
 {
-  "version": 22,
+  "version": 23,
   "minApp": 2,
-  "size": 195049,
-  "sha256": "53b04f037d36eb5d7b0a107bd6874693b8b63cd3f010cdae87a0c5ec052adc81",
-  "notes": "v22: rescue chopper uses the real Broforce helicopter sprite"
+  "size": 195050,
+  "sha256": "5e8834415171fdbf06a7744bca97a58a70d516954f993c50dd9a68fa2ae4cd34",
+  "notes": "v23: rope ladder now hangs from the chopper door"
 }

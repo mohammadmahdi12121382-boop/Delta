@@ -17,7 +17,7 @@ html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#
 'use strict';
 /* هسته: ثابت‌ها و توابع کمکی مشترک */
 const D = {
-  VERSION: 22,           // با هر انتشار آپدیت یک واحد زیاد شود
+  VERSION: 23,           // با هر انتشار آپدیت یک واحد زیاد شود
   TILE: 16,
   VIEW_H: 240,          // ارتفاع منطقی صفحه به پیکسل
   viewW: 427,           // با نسبت صفحهٔ گوشی تنظیم می‌شود
@@ -2763,11 +2763,11 @@ class Game {
     const c = this.chopper;
     if (c) {
       c.x += (c.targetX - c.x) * dt * 1.4;
-      if (this.state === 'play' && !p.dead && overlap({ x: c.x + 2, y: c.y + 54, w: 16, h: 62 }, p)) { this.state = 'escape'; this.endT = 0; Sound.play('win'); }
+      if (this.state === 'play' && !p.dead && overlap({ x: c.x + 8, y: c.y + 70, w: 16, h: 62 }, p)) { this.state = 'escape'; this.endT = 0; Sound.play('win'); }
     }
     if (this.state === 'escape') {
       this.endT += dt; c.targetX += 130 * dt; c.y -= 40 * dt;
-      p.x = c.x + 4 - p.w / 2; p.y = c.y + 72; p.vx = p.vy = 0; p.climbing = true; p.invul = 0;
+      p.x = c.x + 13 - p.w / 2; p.y = c.y + 88; p.vx = p.vy = 0; p.climbing = true; p.invul = 0;
       if (Math.random() < 0.2) this.explode(this.camX + rand(0, D.viewW), rand(14, 19) * D.TILE, rand(24, 48), true);
       if (this.endT > 3.2) { this.state = 'win'; this.stateT = 0; }
     }
@@ -2886,13 +2886,13 @@ class Game {
     g.fillStyle = '#1b1e23'; g.fillRect(mx - 36, my, 72, 2);
     g.fillStyle = '#c9ced6'; g.fillRect(mx - 36, my + flap, 7, 2); g.fillRect(mx + 29, my + 1 - flap, 7, 2);
     // نردبان طناب از درِ کابین
-    const lx = ox + 78, swing = Math.round(Math.sin(t * 1.6) * 2);
-    for (let y = 54; y < 116; y++) {
-      const s = Math.round(swing * (y - 54) / 62);
+    const lx = ox + 86, swing = Math.round(Math.sin(t * 1.6) * 2);
+    for (let y = 70; y < 132; y++) {
+      const s = Math.round(swing * (y - 70) / 62);
       g.fillStyle = '#c08f36'; g.fillRect(lx + s, oy + y, 2, 1); g.fillRect(lx + 10 + s, oy + y, 2, 1);
     }
-    for (let y = 56; y < 116; y += 8) {
-      const s = Math.round(swing * (y - 54) / 62);
+    for (let y = 72; y < 132; y += 8) {
+      const s = Math.round(swing * (y - 70) / 62);
       g.fillStyle = '#e8c46a'; g.fillRect(lx + s, oy + y, 12, 2);
       g.fillStyle = '#f6df9a'; g.fillRect(lx + s, oy + y, 12, 1);
     }
