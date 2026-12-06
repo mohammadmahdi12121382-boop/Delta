@@ -20,7 +20,7 @@ function buildLevel2() {
   ground(28, 32, 15);
   fill(36, 11, 2, 4, T.STONE);
   add('crawler', 33, 15); add('spitter', 42, 15); add('crawler', 45, 15); add('barrel', 47, 15); add('barrel', 48, 15);
-  add('floater', 51, 11); add('floater', 55, 11); add('flag', 58, 15);
+  add('floater', 51, 11); add('floater', 55, 11); add('flag', 58, 15); add('grunt', 52, 15); add('grunt', 53, 15);
   cave(30, 18, 16, 3); ladder(32, 15, 20);
   add('cage', 40, 21); add('crawler', 38, 21); add('propane', 36, 21); add('spitter', 44, 21);
 
@@ -37,7 +37,7 @@ function buildLevel2() {
   add('spitter', 112, 14); add('floater', 118, 10); add('crawler', 122, 14); add('brute', 128, 14);
   cave(80, 17, 28, 3); ladder(82, 14, 19);
   add('cage', 90, 19); add('spitter', 99, 19); add('heavy', 104, 19); add('barrel', 95, 19); add('barrel', 96, 19);
-  add('flag', 115, 14);
+  add('flag', 115, 14); add('grunt', 86, 14); add('grunt', 109, 14); add('bomber', 114, 14); add('sniper', 121, 14);
 
   // ۵) قلعهٔ کندو
   ground(134, 26, 16);
@@ -47,7 +47,7 @@ function buildLevel2() {
   fill(140, 14, 2, 2, T.EMPTY); world.set(148, 8, T.STEEL);
   add('crawler', 136, 16); add('brute', 137, 16); add('crawler', 145, 12); add('floater', 150, 10); add('barrel', 154, 12);
   add('spitter', 149, 8); add('crawler', 153, 16); add('heavy', 154, 16); add('propane', 146, 16);
-  add('cage', 150, 16); add('cage', 144, 12); add('flag', 158, 16);
+  add('cage', 150, 16); add('cage', 144, 12); add('grunt', 138, 16); add('grunt', 152, 12); add('flag', 158, 16);
 
   // ۶) آشیانهٔ کرم
   ground(160, 72, 18);

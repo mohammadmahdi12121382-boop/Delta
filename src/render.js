@@ -3,7 +3,7 @@
 const Render = (() => {
   let layers = null;
   const THEMES = {
-    jungle: { sky: ['#58a6e8', '#9fd0ee'], hills: ['#3d6f9e', '#2c5378', '#1f3c53'], palms: [7, 6, 8], clouds: true, g0: '#3f7a22', g1: '#4f8f27', g2: '#8fd13c', tint: null },
+    jungle: { sky: ['#3a5870', '#87a0ab'], hills: ['#35586f', '#274459', '#1a3042'], palms: [7, 6, 8], clouds: true, g0: '#2c5018', g1: '#3a6a1c', g2: '#6a9a2c', tint: null },
     hive: { sky: ['#120a24', '#4a2250'], hills: ['#4a2a6a', '#34194f', '#220f38'], palms: [0, 0, 0], clouds: false, g0: '#5a2a7a', g1: '#7a3f9f', g2: '#d070f0', tint: 'rgba(120,40,160,.32)' },
   };
   let TH = THEMES.jungle, THN = 'jungle';

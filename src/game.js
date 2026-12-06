@@ -6,6 +6,7 @@ class Game {
   load(levelNo = 1, carry) {
     const level = levelNo === 2 ? buildLevel2() : buildLevel1();
     this.levelNo = levelNo; Render.setTheme(level.theme);
+    this.pendingMsg = levelNo === 2 ? 'بیگانه‌ها دشمن همه‌اند؛ حتی تروریست‌ها' : null;
     this.level = level; this.world = level.world;
     Object.assign(this, {
       enemies: [], props: [], bullets: [], grenades: [], particles: [], bombs: [], pending: [], strikes: [],
@@ -271,7 +272,7 @@ class Game {
       if (this.stateT > 1.2 && tapped) {
         if (this.state === 'win' && this.levelNo === 1) {
           const c = { hero: this.player.hero, score: this.score, lives: this.lives, kills: this.kills, rescued: this.rescued, elapsed: this.elapsed, totalCages: this.totalCages };
-          this.load(2, c); this.state = 'play'; this.say('مرحلهٔ ۲: کندوی بیگانه', 4);
+          this.load(2, c); this.state = 'play'; this.say('بیگانه‌ها دشمن همه‌اند؛ حتی تروریست‌ها', 4);
         } else { this.load(); this.state = 'title'; }
       }
       if (this.state === 'win') this.updateParticles(dt);

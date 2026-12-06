@@ -46,7 +46,7 @@ const Menu = {
     if (id.startsWith('pick:')) { this.startHero = id.slice(5); return; }
     if (id === 'page') { this.page = (this.page + 1) % Math.ceil(Object.keys(HEROES).length / 8); return; }
     if (id === 'start') { game.load(); game.state = 'play'; game.say('قفس‌ها را با شلیک بشکن و گروگان‌ها را نجات بده', 4); goFullscreen(); }
-    else if (id === 'start2') { game.load(2); game.state = 'play'; game.say('مرحلهٔ ۲: کندوی بیگانه', 4); goFullscreen(); }
+    else if (id === 'start2') { game.load(2); game.state = 'play'; game.say('بیگانه‌ها دشمن همه‌اند؛ حتی تروریست‌ها', 4); goFullscreen(); }
     else if (id === 'heroes') game.state = 'heroes';
     else if (id === 'update') { game.state = 'update'; Updater.check(); }
     else if (id === 'check') Updater.check();

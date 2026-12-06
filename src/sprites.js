@@ -20,12 +20,32 @@ const Sprites = (() => {
       g.drawImage(src, 0, 0);
     });
   }
+  // جلوهٔ جدی و ترسناک: رنگ‌های کم‌جان‌تر و تیره‌تر، کثیفی و لکهٔ خون خشک روی لباس‌ها
+  function grim(s, key, mild) {
+    const g = s.getContext('2d'), im = g.getImageData(0, 0, s.width, s.height), d = im.data;
+    let seed = 0; for (let i = 0; i < key.length; i++) seed = (seed * 31 + key.charCodeAt(i)) | 0;
+    const sat = mild ? 0.7 : 0.52, dark = mild ? 0.8 : 0.74, con = mild ? 1.05 : 1.14;
+    for (let p = 0; p < d.length; p += 4) {
+      if (d[p + 3] < 40) continue;
+      const x = (p / 4) % s.width, y = Math.floor(p / 4 / s.width);
+      let r = d[p], gg = d[p + 1], b = d[p + 2];
+      const l = 0.3 * r + 0.59 * gg + 0.11 * b;
+      r = l + (r - l) * sat; gg = l + (gg - l) * sat; b = l + (b - l) * sat;
+      r = ((r - 120) * con + 120) * dark - 2; gg = ((gg - 120) * con + 120) * dark; b = ((b - 120) * con + 120) * dark + 5;
+      const h = hash(x * 7 + (seed & 255), y * 13 + (seed >> 8 & 255));
+      if (h < 0.1) { r *= 0.72; gg *= 0.72; b *= 0.72; }                        // خاک و دوده
+      else if (!mild && h > 0.982 && l < 200) { r = 96; gg = 14; b = 14; }      // لکهٔ خون خشک‌شده
+      d[p] = clamp(r, 0, 255); d[p + 1] = clamp(gg, 0, 255); d[p + 2] = clamp(b, 0, 255);
+    }
+    g.putImageData(im, 0, 0);
+  }
   let themeTint = null;
   function setTheme(c) { themeTint = c; for (const k of [...cache.keys()]) if (/^(tile|back)/.test(k)) cache.delete(k); }
   function get(key, w, h, draw, lined) {
     let s = cache.get(key);
     if (!s) {
       s = make(w, h, draw); if (lined) s = outline(s);
+      if (/^(man|arm|alien|palm|bush):/.test(key)) grim(s, key, /^(alien|palm|bush)/.test(key));
       if (themeTint && /^(tile|back)/.test(key)) { const g = s.getContext('2d'); g.globalCompositeOperation = 'source-atop'; g.fillStyle = themeTint; g.fillRect(0, 0, s.width, s.height); }
       cache.set(key, s);
     }

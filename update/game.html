@@ -17,7 +17,7 @@ html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#
 'use strict';
 /* هسته: ثابت‌ها و توابع کمکی مشترک */
 const D = {
-  VERSION: 26,           // با هر انتشار آپدیت یک واحد زیاد شود
+  VERSION: 27,           // با هر انتشار آپدیت یک واحد زیاد شود
   TILE: 16,
   VIEW_H: 240,          // ارتفاع منطقی صفحه به پیکسل
   viewW: 427,           // با نسبت صفحهٔ گوشی تنظیم می‌شود
@@ -230,12 +230,32 @@ const Sprites = (() => {
       g.drawImage(src, 0, 0);
     });
   }
+  // جلوهٔ جدی و ترسناک: رنگ‌های کم‌جان‌تر و تیره‌تر، کثیفی و لکهٔ خون خشک روی لباس‌ها
+  function grim(s, key, mild) {
+    const g = s.getContext('2d'), im = g.getImageData(0, 0, s.width, s.height), d = im.data;
+    let seed = 0; for (let i = 0; i < key.length; i++) seed = (seed * 31 + key.charCodeAt(i)) | 0;
+    const sat = mild ? 0.7 : 0.52, dark = mild ? 0.8 : 0.74, con = mild ? 1.05 : 1.14;
+    for (let p = 0; p < d.length; p += 4) {
+      if (d[p + 3] < 40) continue;
+      const x = (p / 4) % s.width, y = Math.floor(p / 4 / s.width);
+      let r = d[p], gg = d[p + 1], b = d[p + 2];
+      const l = 0.3 * r + 0.59 * gg + 0.11 * b;
+      r = l + (r - l) * sat; gg = l + (gg - l) * sat; b = l + (b - l) * sat;
+      r = ((r - 120) * con + 120) * dark - 2; gg = ((gg - 120) * con + 120) * dark; b = ((b - 120) * con + 120) * dark + 5;
+      const h = hash(x * 7 + (seed & 255), y * 13 + (seed >> 8 & 255));
+      if (h < 0.1) { r *= 0.72; gg *= 0.72; b *= 0.72; }                        // خاک و دوده
+      else if (!mild && h > 0.982 && l < 200) { r = 96; gg = 14; b = 14; }      // لکهٔ خون خشک‌شده
+      d[p] = clamp(r, 0, 255); d[p + 1] = clamp(gg, 0, 255); d[p + 2] = clamp(b, 0, 255);
+    }
+    g.putImageData(im, 0, 0);
+  }
   let themeTint = null;
   function setTheme(c) { themeTint = c; for (const k of [...cache.keys()]) if (/^(tile|back)/.test(k)) cache.delete(k); }
   function get(key, w, h, draw, lined) {
     let s = cache.get(key);
     if (!s) {
       s = make(w, h, draw); if (lined) s = outline(s);
+      if (/^(man|arm|alien|palm|bush):/.test(key)) grim(s, key, /^(alien|palm|bush)/.test(key));
       if (themeTint && /^(tile|back)/.test(key)) { const g = s.getContext('2d'); g.globalCompositeOperation = 'source-atop'; g.fillStyle = themeTint; g.fillRect(0, 0, s.width, s.height); }
       cache.set(key, s);
     }
@@ -773,7 +793,7 @@ function buildLevel2() {
   ground(28, 32, 15);
   fill(36, 11, 2, 4, T.STONE);
   add('crawler', 33, 15); add('spitter', 42, 15); add('crawler', 45, 15); add('barrel', 47, 15); add('barrel', 48, 15);
-  add('floater', 51, 11); add('floater', 55, 11); add('flag', 58, 15);
+  add('floater', 51, 11); add('floater', 55, 11); add('flag', 58, 15); add('grunt', 52, 15); add('grunt', 53, 15);
   cave(30, 18, 16, 3); ladder(32, 15, 20);
   add('cage', 40, 21); add('crawler', 38, 21); add('propane', 36, 21); add('spitter', 44, 21);
 
@@ -790,7 +810,7 @@ function buildLevel2() {
   add('spitter', 112, 14); add('floater', 118, 10); add('crawler', 122, 14); add('brute', 128, 14);
   cave(80, 17, 28, 3); ladder(82, 14, 19);
   add('cage', 90, 19); add('spitter', 99, 19); add('heavy', 104, 19); add('barrel', 95, 19); add('barrel', 96, 19);
-  add('flag', 115, 14);
+  add('flag', 115, 14); add('grunt', 86, 14); add('grunt', 109, 14); add('bomber', 114, 14); add('sniper', 121, 14);
 
   // ۵) قلعهٔ کندو
   ground(134, 26, 16);
@@ -800,7 +820,7 @@ function buildLevel2() {
   fill(140, 14, 2, 2, T.EMPTY); world.set(148, 8, T.STEEL);
   add('crawler', 136, 16); add('brute', 137, 16); add('crawler', 145, 12); add('floater', 150, 10); add('barrel', 154, 12);
   add('spitter', 149, 8); add('crawler', 153, 16); add('heavy', 154, 16); add('propane', 146, 16);
-  add('cage', 150, 16); add('cage', 144, 12); add('flag', 158, 16);
+  add('cage', 150, 16); add('cage', 144, 12); add('grunt', 138, 16); add('grunt', 152, 12); add('flag', 158, 16);
 
   // ۶) آشیانهٔ کرم
   ground(160, 72, 18);
@@ -899,6 +919,7 @@ class Bullet {
         this.dead = true; return;
       }
     } else {
+      for (const e of game.enemies) if (e.alien && !e.dead && overlap(box, e)) { e.hurt(this.dmg || 1, sign(this.vx), game); this.dead = true; return; }   // تیر دشمن‌ها به بیگانه هم می‌خورد
       const p = game.player;
       if (!p.dead && p.shieldT > 0 && !p.shieldHits && Math.hypot(this.x - p.cx, this.y - p.cy) < 20) { this.friendly = true; this.vx = -this.vx; this.vy = -this.vy; Sound.play('hit'); return; }
       if (!p.dead && overlap(box, p)) { this.dead = true; p.hurt(game); return; }
@@ -1744,8 +1765,18 @@ class Enemy extends Body {
     }
   }
   alert() { if (this.state === 'idle') { this.state = 'alert'; this.timer = this.windup; Sound.play('alert'); } }
+  // هدف: بازیکن یا (در مرحلهٔ ۲) نزدیک‌ترین بیگانه؛ بیگانه‌ها دشمن همه‌اند
+  pickTarget(game) {
+    const pl = game.player;
+    let best = pl, bd = pl.dead ? 1e9 : Math.hypot(pl.cx - this.cx, pl.cy - this.cy);
+    if (game.levelNo === 2) for (const e of game.enemies) if (e.alien && !e.dead) {
+      const d = Math.hypot(e.cx - this.cx, e.cy - this.cy);
+      if (d < bd && d < this.range) { best = e; bd = d; }
+    }
+    return best;
+  }
   sees(game) {
-    const p = game.player;
+    const p = this.tgt || game.player;
     if (p.dead || p.cloakT > 0) return false;
     const dx = p.cx - this.cx, dy = p.cy - this.cy;
     if (Math.abs(dx) > this.range || Math.abs(dy) > 40) return false;
@@ -1757,10 +1788,16 @@ class Enemy extends Body {
   // غول بعد از هشدار با سرعت می‌دود و زمین را می‌شکند، بادکنکی شناور می‌آید و منفجر می‌شود
   alienUpdate(dt, game) {
     if (this.burning > 0) return this.panic(dt, game);
-    const p = game.player, w = game.world, k = this.kind;
+    const pl = game.player, w = game.world, k = this.kind;
+    // نزدیک‌ترین هدف: بازیکن یا سربازهای انسانی
+    let p = pl, bd = pl.dead || pl.cloakT > 0 ? 1e9 : Math.hypot(pl.cx - this.cx, pl.cy - this.cy);
+    for (const e of game.enemies) if (e instanceof Enemy && !e.alien && !e.dead) {
+      const d = Math.hypot(e.cx - this.cx, e.cy - this.cy);
+      if (d < bd) { p = e; bd = d; }
+    }
     this.flash -= dt; this.cool -= dt; this.timer -= dt; this.anim += dt * 8; this.kick = Math.max(0, (this.kick || 0) - dt * 30);
     const dx = p.cx - this.cx, dy = p.cy - this.cy, dist = Math.hypot(dx, dy);
-    const aware = !p.dead && p.cloakT <= 0 && dist < this.range && Math.abs(dy) < (k === 'floater' ? 240 : 80);
+    const aware = !p.dead && !(p.cloakT > 0) && dist < this.range && Math.abs(dy) < (k === 'floater' ? 240 : 80);
     const wasWall = this.hitWall;
     this.vx = 0;
     if (k === 'crawler') {
@@ -1812,7 +1849,14 @@ class Enemy extends Body {
       } else { this.vx = Math.sin(this.anim * 0.2) * 12; this.vy = Math.sin(this.anim * 0.5) * 14; }
     }
     // برخورد با بازیکن کشنده است
-    if (!p.dead && this.fuse < 0 && k !== 'spitter' && overlap({ x: this.x + 1, y: this.y + 1, w: this.w - 2, h: this.h - 2 }, p)) p.hurt(game);
+    if (this.fuse < 0 && k !== 'spitter') {
+      const box = { x: this.x + 1, y: this.y + 1, w: this.w - 2, h: this.h - 2 };
+      if (!pl.dead && overlap(box, pl)) pl.hurt(game);
+      this.biteCd = (this.biteCd || 0) - dt;
+      if (this.biteCd <= 0) for (const e of game.enemies) if (e instanceof Enemy && !e.alien && !e.dead && overlap(box, e)) {
+        e.hurt(k === 'brute' ? 8 : 2, this.dir, game); this.biteCd = 0.4; if (k === 'floater') this.fuse = 0.2;
+      }
+    }
     if (this.knock) { this.vx += this.knock; this.knock *= Math.max(0, 1 - dt * 7); if (Math.abs(this.knock) < 8) this.knock = 0; }
     if (k === 'crawler' && wasWall && !(this.leapT > 0) && p.cy < this.cy - 6 && this.state === 'alert') { this.vy = -110; this.vx = this.dir * 30; }   // از دیوار بالا می‌رود
     else if (k !== 'floater') this.fall(dt);
@@ -1822,7 +1866,7 @@ class Enemy extends Body {
   update(dt, game) {
     if (this.alien) return this.alienUpdate(dt, game);
     if (this.burning > 0) return this.panic(dt, game);
-    const p = game.player, w = game.world;
+    const w = game.world, p = this.tgt = this.pickTarget(game);
     this.flash -= dt; this.cool -= dt; this.timer -= dt; this.kick = Math.max(0, (this.kick || 0) - dt * 30);
     const dx = p.cx - this.cx;
     this.vx = 0;
@@ -2150,19 +2194,19 @@ class Worm {
     }
     g.save();
     g.beginPath(); g.rect(this.ax - 400, -3000, 800, 3000 + fl + 2); g.clip();     // زیر زمین دیده نمی‌شود
-    if (this.flash > 0) g.filter = 'brightness(2.2)';
+    const hit = this.flash > 0, C = c => hit ? '#ffd8c0' : c;    // فیلتر کانواس روی هر مستطیل بسیار کند است؛ رنگ را عوض می‌کنیم
     for (let i = this.seg.length - 1; i >= 0; i--) {
       const s = this.seg[i];
       if (s.y > fl + s.r + 4) continue;
-      disc(g, s.x, s.y, s.r, '#2a1008'); disc(g, s.x, s.y, s.r - 1.5, i % 2 ? '#a8532f' : '#8a4228');
+      disc(g, s.x, s.y, s.r, '#2a1008'); disc(g, s.x, s.y, s.r - 1.5, C(i % 2 ? '#a8532f' : '#8a4228'));
       g.fillStyle = '#d8905a'; g.fillRect(Math.round(s.x - s.r * 0.6), Math.round(s.y - s.r * 0.6), 3, 2);
       if (i % 3 === 0) { g.fillStyle = '#a8ff4a'; g.fillRect(Math.round(s.x + s.r * 0.3), Math.round(s.y), 2, 2); }
       g.fillStyle = '#5a2a14'; g.fillRect(Math.round(s.x - s.r + 2), Math.round(s.y + s.r * 0.55), Math.round(s.r * 2 - 4), 1);
     }
     g.translate(Math.round(this.hx), Math.round(this.hy)); g.scale(this.face * 1.5, 1.5);
     const m = this.mouth * 8, r = (a, b, c, d, col) => { g.fillStyle = col; g.fillRect(a, b, c, d); };
-    disc(g, -3, -3, 13, '#2a1008'); disc(g, -3, -3, 11.5, '#9a4a2a');
-    disc(g, 9, -2, 8, '#2a1008'); disc(g, 9, -2, 6.5, '#a8532f');
+    disc(g, -3, -3, 13, '#2a1008'); disc(g, -3, -3, 11.5, C('#9a4a2a'));
+    disc(g, 9, -2, 8, '#2a1008'); disc(g, 9, -2, 6.5, C('#a8532f'));
     r(4, 1, 13, 3 + m, '#3a0a14');
     for (let i = 0; i < 4; i++) r(5 + i * 3, 1, 2, 3, '#f4ecd8');
     disc(g, 8, 7 + m, 6.5, '#2a1008'); disc(g, 8, 7 + m, 5, '#8a4228');
@@ -2179,7 +2223,7 @@ class Worm {
 const Render = (() => {
   let layers = null;
   const THEMES = {
-    jungle: { sky: ['#58a6e8', '#9fd0ee'], hills: ['#3d6f9e', '#2c5378', '#1f3c53'], palms: [7, 6, 8], clouds: true, g0: '#3f7a22', g1: '#4f8f27', g2: '#8fd13c', tint: null },
+    jungle: { sky: ['#3a5870', '#87a0ab'], hills: ['#35586f', '#274459', '#1a3042'], palms: [7, 6, 8], clouds: true, g0: '#2c5018', g1: '#3a6a1c', g2: '#6a9a2c', tint: null },
     hive: { sky: ['#120a24', '#4a2250'], hills: ['#4a2a6a', '#34194f', '#220f38'], palms: [0, 0, 0], clouds: false, g0: '#5a2a7a', g1: '#7a3f9f', g2: '#d070f0', tint: 'rgba(120,40,160,.32)' },
   };
   let TH = THEMES.jungle, THN = 'jungle';
@@ -2428,7 +2472,7 @@ const Menu = {
     if (id.startsWith('pick:')) { this.startHero = id.slice(5); return; }
     if (id === 'page') { this.page = (this.page + 1) % Math.ceil(Object.keys(HEROES).length / 8); return; }
     if (id === 'start') { game.load(); game.state = 'play'; game.say('قفس‌ها را با شلیک بشکن و گروگان‌ها را نجات بده', 4); goFullscreen(); }
-    else if (id === 'start2') { game.load(2); game.state = 'play'; game.say('مرحلهٔ ۲: کندوی بیگانه', 4); goFullscreen(); }
+    else if (id === 'start2') { game.load(2); game.state = 'play'; game.say('بیگانه‌ها دشمن همه‌اند؛ حتی تروریست‌ها', 4); goFullscreen(); }
     else if (id === 'heroes') game.state = 'heroes';
     else if (id === 'update') { game.state = 'update'; Updater.check(); }
     else if (id === 'check') Updater.check();
@@ -2502,6 +2546,7 @@ class Game {
   load(levelNo = 1, carry) {
     const level = levelNo === 2 ? buildLevel2() : buildLevel1();
     this.levelNo = levelNo; Render.setTheme(level.theme);
+    this.pendingMsg = levelNo === 2 ? 'بیگانه‌ها دشمن همه‌اند؛ حتی تروریست‌ها' : null;
     this.level = level; this.world = level.world;
     Object.assign(this, {
       enemies: [], props: [], bullets: [], grenades: [], particles: [], bombs: [], pending: [], strikes: [],
@@ -2767,7 +2812,7 @@ class Game {
       if (this.stateT > 1.2 && tapped) {
         if (this.state === 'win' && this.levelNo === 1) {
           const c = { hero: this.player.hero, score: this.score, lives: this.lives, kills: this.kills, rescued: this.rescued, elapsed: this.elapsed, totalCages: this.totalCages };
-          this.load(2, c); this.state = 'play'; this.say('مرحلهٔ ۲: کندوی بیگانه', 4);
+          this.load(2, c); this.state = 'play'; this.say('بیگانه‌ها دشمن همه‌اند؛ حتی تروریست‌ها', 4);
         } else { this.load(); this.state = 'title'; }
       }
       if (this.state === 'win') this.updateParticles(dt);

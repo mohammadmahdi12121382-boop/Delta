@@ -63,8 +63,18 @@ class Enemy extends Body {
     }
   }
   alert() { if (this.state === 'idle') { this.state = 'alert'; this.timer = this.windup; Sound.play('alert'); } }
+  // هدف: بازیکن یا (در مرحلهٔ ۲) نزدیک‌ترین بیگانه؛ بیگانه‌ها دشمن همه‌اند
+  pickTarget(game) {
+    const pl = game.player;
+    let best = pl, bd = pl.dead ? 1e9 : Math.hypot(pl.cx - this.cx, pl.cy - this.cy);
+    if (game.levelNo === 2) for (const e of game.enemies) if (e.alien && !e.dead) {
+      const d = Math.hypot(e.cx - this.cx, e.cy - this.cy);
+      if (d < bd && d < this.range) { best = e; bd = d; }
+    }
+    return best;
+  }
   sees(game) {
-    const p = game.player;
+    const p = this.tgt || game.player;
     if (p.dead || p.cloakT > 0) return false;
     const dx = p.cx - this.cx, dy = p.cy - this.cy;
     if (Math.abs(dx) > this.range || Math.abs(dy) > 40) return false;
@@ -76,10 +86,16 @@ class Enemy extends Body {
   // غول بعد از هشدار با سرعت می‌دود و زمین را می‌شکند، بادکنکی شناور می‌آید و منفجر می‌شود
   alienUpdate(dt, game) {
     if (this.burning > 0) return this.panic(dt, game);
-    const p = game.player, w = game.world, k = this.kind;
+    const pl = game.player, w = game.world, k = this.kind;
+    // نزدیک‌ترین هدف: بازیکن یا سربازهای انسانی
+    let p = pl, bd = pl.dead || pl.cloakT > 0 ? 1e9 : Math.hypot(pl.cx - this.cx, pl.cy - this.cy);
+    for (const e of game.enemies) if (e instanceof Enemy && !e.alien && !e.dead) {
+      const d = Math.hypot(e.cx - this.cx, e.cy - this.cy);
+      if (d < bd) { p = e; bd = d; }
+    }
     this.flash -= dt; this.cool -= dt; this.timer -= dt; this.anim += dt * 8; this.kick = Math.max(0, (this.kick || 0) - dt * 30);
     const dx = p.cx - this.cx, dy = p.cy - this.cy, dist = Math.hypot(dx, dy);
-    const aware = !p.dead && p.cloakT <= 0 && dist < this.range && Math.abs(dy) < (k === 'floater' ? 240 : 80);
+    const aware = !p.dead && !(p.cloakT > 0) && dist < this.range && Math.abs(dy) < (k === 'floater' ? 240 : 80);
     const wasWall = this.hitWall;
     this.vx = 0;
     if (k === 'crawler') {
@@ -131,7 +147,14 @@ class Enemy extends Body {
       } else { this.vx = Math.sin(this.anim * 0.2) * 12; this.vy = Math.sin(this.anim * 0.5) * 14; }
     }
     // برخورد با بازیکن کشنده است
-    if (!p.dead && this.fuse < 0 && k !== 'spitter' && overlap({ x: this.x + 1, y: this.y + 1, w: this.w - 2, h: this.h - 2 }, p)) p.hurt(game);
+    if (this.fuse < 0 && k !== 'spitter') {
+      const box = { x: this.x + 1, y: this.y + 1, w: this.w - 2, h: this.h - 2 };
+      if (!pl.dead && overlap(box, pl)) pl.hurt(game);
+      this.biteCd = (this.biteCd || 0) - dt;
+      if (this.biteCd <= 0) for (const e of game.enemies) if (e instanceof Enemy && !e.alien && !e.dead && overlap(box, e)) {
+        e.hurt(k === 'brute' ? 8 : 2, this.dir, game); this.biteCd = 0.4; if (k === 'floater') this.fuse = 0.2;
+      }
+    }
     if (this.knock) { this.vx += this.knock; this.knock *= Math.max(0, 1 - dt * 7); if (Math.abs(this.knock) < 8) this.knock = 0; }
     if (k === 'crawler' && wasWall && !(this.leapT > 0) && p.cy < this.cy - 6 && this.state === 'alert') { this.vy = -110; this.vx = this.dir * 30; }   // از دیوار بالا می‌رود
     else if (k !== 'floater') this.fall(dt);
@@ -141,7 +164,7 @@ class Enemy extends Body {
   update(dt, game) {
     if (this.alien) return this.alienUpdate(dt, game);
     if (this.burning > 0) return this.panic(dt, game);
-    const p = game.player, w = game.world;
+    const w = game.world, p = this.tgt = this.pickTarget(game);
     this.flash -= dt; this.cool -= dt; this.timer -= dt; this.kick = Math.max(0, (this.kick || 0) - dt * 30);
     const dx = p.cx - this.cx;
     this.vx = 0;

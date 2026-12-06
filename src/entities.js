@@ -73,6 +73,7 @@ class Bullet {
         this.dead = true; return;
       }
     } else {
+      for (const e of game.enemies) if (e.alien && !e.dead && overlap(box, e)) { e.hurt(this.dmg || 1, sign(this.vx), game); this.dead = true; return; }   // تیر دشمن‌ها به بیگانه هم می‌خورد
       const p = game.player;
       if (!p.dead && p.shieldT > 0 && !p.shieldHits && Math.hypot(this.x - p.cx, this.y - p.cy) < 20) { this.friendly = true; this.vx = -this.vx; this.vy = -this.vy; Sound.play('hit'); return; }
       if (!p.dead && overlap(box, p)) { this.dead = true; p.hurt(game); return; }

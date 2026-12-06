@@ -154,19 +154,19 @@ class Worm {
     }
     g.save();
     g.beginPath(); g.rect(this.ax - 400, -3000, 800, 3000 + fl + 2); g.clip();     // زیر زمین دیده نمی‌شود
-    if (this.flash > 0) g.filter = 'brightness(2.2)';
+    const hit = this.flash > 0, C = c => hit ? '#ffd8c0' : c;    // فیلتر کانواس روی هر مستطیل بسیار کند است؛ رنگ را عوض می‌کنیم
     for (let i = this.seg.length - 1; i >= 0; i--) {
       const s = this.seg[i];
       if (s.y > fl + s.r + 4) continue;
-      disc(g, s.x, s.y, s.r, '#2a1008'); disc(g, s.x, s.y, s.r - 1.5, i % 2 ? '#a8532f' : '#8a4228');
+      disc(g, s.x, s.y, s.r, '#2a1008'); disc(g, s.x, s.y, s.r - 1.5, C(i % 2 ? '#a8532f' : '#8a4228'));
       g.fillStyle = '#d8905a'; g.fillRect(Math.round(s.x - s.r * 0.6), Math.round(s.y - s.r * 0.6), 3, 2);
       if (i % 3 === 0) { g.fillStyle = '#a8ff4a'; g.fillRect(Math.round(s.x + s.r * 0.3), Math.round(s.y), 2, 2); }
       g.fillStyle = '#5a2a14'; g.fillRect(Math.round(s.x - s.r + 2), Math.round(s.y + s.r * 0.55), Math.round(s.r * 2 - 4), 1);
     }
     g.translate(Math.round(this.hx), Math.round(this.hy)); g.scale(this.face * 1.5, 1.5);
     const m = this.mouth * 8, r = (a, b, c, d, col) => { g.fillStyle = col; g.fillRect(a, b, c, d); };
-    disc(g, -3, -3, 13, '#2a1008'); disc(g, -3, -3, 11.5, '#9a4a2a');
-    disc(g, 9, -2, 8, '#2a1008'); disc(g, 9, -2, 6.5, '#a8532f');
+    disc(g, -3, -3, 13, '#2a1008'); disc(g, -3, -3, 11.5, C('#9a4a2a'));
+    disc(g, 9, -2, 8, '#2a1008'); disc(g, 9, -2, 6.5, C('#a8532f'));
     r(4, 1, 13, 3 + m, '#3a0a14');
     for (let i = 0; i < 4; i++) r(5 + i * 3, 1, 2, 3, '#f4ecd8');
     disc(g, 8, 7 + m, 6.5, '#2a1008'); disc(g, 8, 7 + m, 5, '#8a4228');

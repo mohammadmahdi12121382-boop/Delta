@@ -20,7 +20,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
-      - run: node tools/release.js "نسخهٔ جدید بازی"
+      - run: node tools/release.js "لگ کرم برطرف شد، ظاهر جدی‌تر، بیگانه‌ها دشمن همه"
       - name: Commit and push update files
         run: |
           git config user.name "github-actions[bot]"
