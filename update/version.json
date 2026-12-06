@@ -1,7 +1,7 @@
 {
-  "version": 24,
+  "version": 25,
   "minApp": 2,
-  "size": 225354,
-  "sha256": "f6bb996771757877241be05de7c9aaae36723a2334e3c54e2dcaaf3e7897e304",
-  "notes": "v24: heroes now use Broforce character sprites"
+  "size": 226617,
+  "sha256": "0c102d8a48b03b24b9e27e4970086fc5607db09b74aeef0b279caaf363a74e03",
+  "notes": "v25: walk, jump, fall and landing animation for hero sprites"
 }
