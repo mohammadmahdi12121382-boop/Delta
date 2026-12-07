@@ -20,7 +20,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
-      - run: node tools/release.js "لگ کرم برطرف شد، ظاهر جدی‌تر، بیگانه‌ها دشمن همه"
+      - name: Build update files
+        # توضیح آپدیت از پیام آخرین کامیت گرفته می‌شود، نه یک متن ثابت
+        run: node tools/release.js "$(git log -1 --pretty=%s)"
       - name: Commit and push update files
         run: |
           git config user.name "github-actions[bot]"

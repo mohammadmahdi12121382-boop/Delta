@@ -11,7 +11,7 @@ class Game {
     Object.assign(this, {
       enemies: [], props: [], bullets: [], grenades: [], particles: [], bombs: [], pending: [], strikes: [],
       corpses: [], bolts: [], mines: [], spear: null, slowT: 0, freeze: 0, fires: [], score: 0, kills: 0, lives: 3, rescued: 0, totalCages: 0, shakeAmt: 0, msg: '', msgT: 0, respawnT: 0,
-      boss: null, chopper: null, endT: 0, elapsed: 0,
+      boss: null, chopper: null, endT: 0, elapsed: 0, cagesDone: 0, saveT: 0, hurtT: 0, reported: 0, newRecord: false, bestScore: 0,
     });
     for (const t of level.things) {
       const x = (t.x + 0.5) * D.TILE, y = t.y * D.TILE;
@@ -30,15 +30,65 @@ class Game {
 
   say(msg, t = 2.2) { this.msg = msg; this.msgT = t; }
   shake(a) { this.shakeAmt = Math.min(8, Math.max(this.shakeAmt, a)); }
-  setCheckpoint(x, y) { this.checkpoint = { x, y }; Sound.play('flag'); this.say('ایست بازرسی ثبت شد'); }
+  setCheckpoint(x, y) { this.checkpoint = { x, y }; Sound.play('flag'); this.say('ایست بازرسی ثبت شد'); this.snapshot(); }
+
+  // وضعیت فعلی را برای «ادامهٔ بازی» ذخیره می‌کند
+  snapshot() {
+    const p = this.player;
+    if (!p || p.dead || this.state !== 'play') return;
+    Save.setResume({
+      level: this.levelNo, hero: p.hero, score: this.score, lives: this.lives, kills: this.kills,
+      rescued: this.rescued, totalCages: this.totalCages, cagesDone: this.cagesDone,
+      elapsed: this.elapsed, cpX: Math.round(this.checkpoint.x), cpY: Math.round(this.checkpoint.y),
+    });
+  }
+
+  // بازی نیمه‌تمام را از ایست بازرسی برمی‌گرداند
+  resumeRun(sv) {
+    this.load(sv.level, {
+      hero: sv.hero, score: sv.score, lives: sv.lives, kills: sv.kills,
+      rescued: sv.rescued, elapsed: sv.elapsed, totalCages: sv.totalCages,
+    });
+    this.lives = Math.max(1, sv.lives | 0);
+    // load() با carry جمع می‌کند؛ عدد ذخیره‌شده خودش شامل مرحله‌های قبلی است
+    this.totalCages = Math.max(1, sv.totalCages | 0);
+    // قفس‌هایی که قبلاً آزاد شده‌اند دیگر روی نقشه نیستند
+    let gone = 0;
+    for (const limit = Math.max(0, sv.cagesDone | 0); gone < limit;) {
+      const i = this.props.findIndex(o => o instanceof Cage);
+      if (i < 0) break;
+      this.props.splice(i, 1); gone++;
+    }
+    this.cagesDone = gone;
+    this.checkpoint = { x: sv.cpX, y: sv.cpY };
+    const p = this.player, w = this.world;
+    p.x = clamp(sv.cpX - p.w / 2, 0, w.w * D.TILE - p.w);
+    p.y = sv.cpY - p.h - 1; p.vx = p.vy = 0; p.invul = 2;
+    // اگر ایست بازرسی داخل زمین باشد، بازیکن به نزدیک‌ترین جای خالی می‌رود
+    for (let i = 0; i < 40 && w.rectSolid(p.x, p.y, p.w, p.h); i++) p.y -= D.TILE / 2;
+    this.camX = clamp(p.cx - D.viewW * 0.45, 0, w.w * D.TILE - D.viewW);
+    this.camY = clamp(p.cy - D.VIEW_H * 0.55, -16, w.h * D.TILE - D.VIEW_H);
+    this.state = 'play'; this.stateT = 0;
+    this.say('ادامهٔ ماموریت', 2);
+  }
+
+  // پایان بازی: ثبت رکورد و پاک کردن «ادامه»
+  finish() {
+    const r = Save.submit({
+      level: this.levelNo, score: this.score, kills: this.kills,
+      rescued: this.rescued, seconds: this.elapsed, won: this.state === 'win',
+    });
+    this.newRecord = r.record; this.bestScore = r.best;
+  }
 
   rescue(cage) {
-    this.rescued++; this.lives++; this.score += 500; Sound.play('rescue');
+    this.rescued++; this.cagesDone++; this.lives++; this.score += 500; Sound.play('rescue');
     const next = pick(Object.keys(HEROES).filter(h => h !== this.player.hero));
     this.player.dashT = 0;
     this.player.setHero(next); this.spear = null; this.player.invul = Math.max(this.player.invul, 1);
     this.say(`${HEROES[next].name} به تیم پیوست — ${HEROES[next].gun}`);
     this.debris(cage.cx, cage.cy, ['#8a929d', '#4a5058'], 14);
+    this.snapshot();
   }
 
   playerDied() {
@@ -269,6 +319,7 @@ class Game {
     if (['title', 'heroes', 'update', 'pause'].includes(this.state)) return Menu.update(this);
     if (this.state === 'over' || this.state === 'win') {
       this.stateT += dt;
+      if (!this.reported) { this.reported = 1; this.finish(); }
       if (this.stateT > 1.2 && tapped) {
         if (this.state === 'win' && this.levelNo === 1) {
           const c = { hero: this.player.hero, score: this.score, lives: this.lives, kills: this.kills, rescued: this.rescued, elapsed: this.elapsed, totalCages: this.totalCages };
@@ -278,11 +329,14 @@ class Game {
       if (this.state === 'win') this.updateParticles(dt);
       return;
     }
-    if (P.pauseKey) { this.state = 'pause'; return; }
+    if (P.pauseKey) { this.snapshot(); this.state = 'pause'; return; }
     // مکث بسیار کوتاه روی انفجارهای بزرگ تا ضربه حس شود
     if (this.freeze > 0) { this.freeze -= dt; return; }
 
     this.msgT -= dt; this.elapsed += dt;
+    this.hurtT = Math.max(0, this.hurtT - dt);
+    // هر چند ثانیه وضعیت برای «ادامه» ذخیره می‌شود
+    if ((this.saveT += dt) >= 4) { this.saveT = 0; this.snapshot(); }
     Input.setExtra(HEROES[this.player.hero].labels);
     const p = this.player;
     if (this.state === 'play') p.update(dt, this);
@@ -438,6 +492,7 @@ class Game {
     if (this.slowT > 0) { g.fillStyle = 'rgba(90,60,200,.18)'; g.fillRect(0, 0, D.viewW, D.VIEW_H); }
     // باران از دهکدهٔ دشمن به بعد، کم‌کم شدید می‌شود
     Render.rain(g, clamp((cx + D.viewW / 2 - 126 * D.TILE) / (14 * D.TILE), 0, 1), this.time, cx);
+    Render.hurt(g, this);
     if (!['title', 'heroes', 'update'].includes(this.state)) Render.hud(g, this);
     this.overlay(g);
   }
@@ -467,17 +522,34 @@ class Game {
     const dim = a => { g.fillStyle = `rgba(5,10,16,${a})`; g.fillRect(0, 0, W, H); };
     if (['title', 'heroes', 'update', 'pause'].includes(this.state)) Menu.draw(g, this);
     else if (this.state === 'over') {
-      dim(0.75);
-      Render.text(g, 'ماموریت شکست خورد', mid, 90, 20, '#ff6a5a');
-      Render.text(g, `امتیاز: ${this.score}`, mid, 124, 12, '#fff');
-      Render.text(g, 'برای برگشت به منو لمس کن', mid, 165, 12, '#ffe14a');
+      dim(0.78);
+      const w = Math.min(280, W - 40), x = mid - w / 2;
+      Render.card(g, x, 58, w, 122);
+      Render.text(g, 'ماموریت شکست خورد', mid, 78, 19, '#ff6a5a');
+      Render.text(g, `امتیاز: ${this.score}`, mid, 106, 13, '#fff');
+      if (this.newRecord) Render.badge(g, 'رکورد جدید!', mid, 128, this.time);
+      else Render.text(g, `بهترین: ${this.bestScore}`, mid, 128, 10, '#9fb2c2');
+      Render.text(g, 'برای برگشت به منو لمس کن', mid, 160, 10, this.stateT > 1.2 ? '#ffe14a' : '#7c8b98');
     } else if (this.state === 'win') {
-      dim(0.7);
-      Render.text(g, this.levelNo === 1 ? 'مرحلهٔ ۱ تمام شد!' : 'منطقه آزاد شد!', mid, 60, 24, '#ffe14a');
+      dim(0.72);
+      const w = Math.min(300, W - 36), x = mid - w / 2;
+      Render.card(g, x, 34, w, 168);
+      Render.text(g, this.levelNo === 1 ? 'مرحلهٔ ۱ تمام شد!' : 'منطقه آزاد شد!', mid, 56, 21, '#ffe14a');
       const m = Math.floor(this.elapsed / 60), s = String(Math.floor(this.elapsed % 60)).padStart(2, '0');
-      [`امتیاز: ${this.score}`, `دشمنان: ${this.kills}`, `اسیران آزادشده: ${this.rescued} از ${this.totalCages}`, `زمان: ${m}:${s}`]
-        .forEach((t, i) => Render.text(g, t, mid, 100 + i * 20, 12, '#fff'));
-      Render.text(g, this.levelNo === 1 ? 'برای رفتن به مرحلهٔ بعد لمس کن' : 'برای برگشت به منو لمس کن', mid, 200, 12, '#8fe0ff');
+      const rows = [
+        ['امتیاز', String(this.score)],
+        ['دشمنان', String(this.kills)],
+        ['اسیران آزادشده', `${this.rescued} از ${this.totalCages}`],
+        ['زمان', `${m}:${s}`],
+      ];
+      rows.forEach(([k, v], i) => {
+        const y = 84 + i * 19;
+        Render.text(g, k, x + w - 14, y, 10, '#9fb2c2', 'right');
+        Render.text(g, v, x + 14, y, 11, '#fff', 'left');
+      });
+      if (this.newRecord) Render.badge(g, 'رکورد جدید!', mid, 168, this.time);
+      else Render.text(g, `بهترین: ${this.bestScore}`, mid, 168, 10, '#9fb2c2');
+      Render.text(g, this.levelNo === 1 ? 'برای رفتن به مرحلهٔ بعد لمس کن' : 'برای برگشت به منو لمس کن', mid, 188, 10, this.stateT > 1.2 ? '#8fe0ff' : '#5e7386');
     }
   }
 }

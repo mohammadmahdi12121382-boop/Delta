@@ -46,12 +46,12 @@ class Player extends Body {
       else if (this.shieldHits > 0) this.invul = 0.2;
       return;
     }
-    if (this.hp > 1) { this.hp--; this.invul = 1.1; game.blood(this.cx, this.cy, -this.dir, 6); game.shake(4); Sound.play('hit'); return; }
+    if (this.hp > 1) { this.hp--; this.invul = 1.1; game.hurtT = 0.26; game.blood(this.cx, this.cy, -this.dir, 6); game.shake(4); Sound.play('hit'); return; }
     this.die(game);
   }
   die(game) {
     if (this.dead) return;
-    this.dead = true; game.gib(this, this.hero, -this.dir); game.gore(this.cx, this.cy, 0); Sound.play('die'); game.playerDied();
+    this.dead = true; game.hurtT = 0.5; game.gib(this, this.hero, -this.dir); game.gore(this.cx, this.cy, 0); Sound.play('die'); game.playerDied();
   }
   update(dt, game) {
     if (this.dead) return;

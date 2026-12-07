@@ -112,39 +112,130 @@ const Render = (() => {
     g.direction = 'ltr';
   }
 
-  function hud(g, game) {
-    const p = game.player, W = D.viewW, H = D.VIEW_H;
-    g.fillStyle = 'rgba(0,0,0,.65)'; g.fillRect(4, 4, 112, 26);
-    g.fillStyle = '#2f8fe0'; g.fillRect(4, 4, 112, 1); g.fillRect(4, 29, 112, 1);
-    g.drawImage(Sprites.man(p.hero, 'idle0'), 9, 0, 21, 17, 5, 6, 24, 20);
-    for (let i = 0; i < p.ammo; i++) { g.fillStyle = '#e9edf2'; g.fillRect(31 + i * 6, 8, 3, 8); g.fillStyle = '#f2b63a'; g.fillRect(31 + i * 6, 8, 3, 2); }
-    text(g, `جان ${game.lives}`, 112, 23, 9, '#fff', 'right');
-    const H_ = HEROES[p.hero];
-    if (H_.kit) {
-      for (let i = 0; i < p.hp; i++) { g.fillStyle = '#e0392b'; g.fillRect(31 + i * 7, 19, 5, 5); }
-      const note = H_.mag ? (p.reload > 0 ? 'پر کردن…' : `تیر ${p.mag}`) : H_.knives ? `خنجر ${p.knives}` : '';
-      if (note) text(g, note, 32, 10, 8, '#fff', 'left');
-      if (p.cd.special > 0) text(g, `ویژه ${Math.ceil(p.cd.special)}`, 62, 22, 8, '#9fb2c2');
+  // ---------- اجزای رابط ----------
+  function roundRect(g, x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    g.beginPath();
+    g.moveTo(x + r, y);
+    g.lineTo(x + w - r, y); g.quadraticCurveTo(x + w, y, x + w, y + r);
+    g.lineTo(x + w, y + h - r); g.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    g.lineTo(x + r, y + h); g.quadraticCurveTo(x, y + h, x, y + h - r);
+    g.lineTo(x, y + r); g.quadraticCurveTo(x, y, x + r, y);
+    g.closePath();
+  }
+
+  function panel(g, x, y, w, h, alpha = 0.55, r = 5) {
+    g.fillStyle = `rgba(4,9,14,${alpha})`; roundRect(g, x, y, w, h, r); g.fill();
+    g.strokeStyle = 'rgba(140,200,230,.22)'; g.lineWidth = 1; g.stroke();
+  }
+
+  function card(g, x, y, w, h) {
+    g.fillStyle = 'rgba(8,16,24,.9)'; roundRect(g, x, y, w, h, 7); g.fill();
+    g.strokeStyle = 'rgba(120,200,220,.35)'; g.lineWidth = 1; g.stroke();
+    g.fillStyle = 'rgba(120,200,220,.45)'; g.fillRect(x + 12, y + 1, w - 24, 1);
+  }
+
+  const badgeW = str => Math.max(76, str.length * 7 + 24);
+  function badge(g, str, x, y, t) {
+    const w = badgeW(str), h = 19, k = 0.5 + 0.5 * Math.sin(t * 6);
+    g.fillStyle = `rgba(255,190,40,${0.15 + k * 0.13})`; roundRect(g, x - w / 2, y - h / 2, w, h, 9); g.fill();
+    g.strokeStyle = `rgba(255,214,90,${0.5 + k * 0.45})`; g.lineWidth = 1.4; g.stroke();
+    text(g, str, x, y + 0.5, 10, '#ffe98a');
+  }
+
+  // فلاش آسیب و هالهٔ خطر وقتی جان آخر است
+  let vig = null, vigW = 0, vigH = 0;
+  function hurt(g, game) {
+    const W = D.viewW, H = D.VIEW_H, p = game.player;
+    if (!p) return;
+    if (game.hurtT > 0) {
+      g.fillStyle = `rgba(172,22,28,${0.42 * (game.hurtT / 0.5)})`;
+      g.fillRect(0, 0, W, H);
     }
-    text(g, HEROES[p.hero].name, 112, 12, 8, '#ffe14a', 'right');
-    text(g, String(game.score), W - 6, 11, 10, '#fff', 'right');
+    const maxHp = (HEROES[p.hero] && HEROES[p.hero].hp) || 1;
+    if (p.dead || maxHp < 2 || p.hp > 1) return;
+    if (!vig || vigW !== W || vigH !== H) {
+      vigW = W; vigH = H;
+      const cx = W / 2, cy = H / 2;
+      vig = g.createRadialGradient(cx, cy, Math.min(W, H) * 0.24, cx, cy, Math.max(W, H) * 0.64);
+      vig.addColorStop(0, 'rgba(190,20,30,0)');
+      vig.addColorStop(1, 'rgba(190,20,30,.66)');
+    }
+    g.globalAlpha = 0.42 + 0.22 * Math.sin(game.time * 6);
+    g.fillStyle = vig; g.fillRect(0, 0, W, H);
+    g.globalAlpha = 1;
+  }
+
+  function hud(g, game) {
+    const p = game.player, W = D.viewW, H = D.VIEW_H, Hh = HEROES[p.hero];
+    // ---------- پنل قهرمان ----------
+    panel(g, 4, 4, 152, 34, 0.52);
+    g.save();
+    roundRect(g, 7, 7, 27, 27, 3); g.clip();
+    g.fillStyle = 'rgba(28,58,78,.75)'; g.fillRect(7, 7, 27, 27);
+    g.drawImage(Sprites.man(p.hero, 'idle0'), 9, 0, 21, 17, 9, 8, 24, 22);
+    g.restore();
+    roundRect(g, 7, 7, 27, 27, 3);
+    g.strokeStyle = 'rgba(150,210,235,.3)'; g.lineWidth = 1; g.stroke();
+    text(g, Hh.name, 148, 13, 10, '#ffe14a', 'right');
+    text(g, `جان ${game.lives}`, 148, 27, 8, '#cfe4f0', 'right');
+    // نوار جان برای قهرمان‌های چندجانی
+    const maxHp = Hh.hp || 1;
+    if (maxHp > 1) {
+      const bx = 38, bw = 70;
+      g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(bx, 9, bw, 6);
+      for (let i = 0; i < maxHp; i++) {
+        const seg = (bw - 2) / maxHp;
+        g.fillStyle = i < p.hp ? (p.hp === 1 ? '#ff8a4a' : '#e0392b') : 'rgba(255,255,255,.13)';
+        g.fillRect(bx + 1 + i * seg, 10, Math.max(1, seg - 1.5), 4);
+      }
+    }
+    // مهمات مهارت ویژه
+    for (let i = 0; i < (Hh.ammo || 0); i++) {
+      const x = 38 + i * 9, on = i < p.ammo;
+      g.fillStyle = on ? '#7fe0ff' : 'rgba(127,224,255,.18)';
+      g.beginPath(); g.moveTo(x + 3.5, 19); g.lineTo(x + 7, 23); g.lineTo(x + 3.5, 27); g.lineTo(x, 23); g.closePath(); g.fill();
+    }
+    const note = Hh.mag ? (p.reload > 0 ? 'پر کردن…' : `تیر ${p.mag}`) : Hh.knives ? `خنجر ${p.knives}` : '';
+    if (note) text(g, note, 76, 23, 7, '#9fb2c2', 'left');
+    if (p.cd && p.cd.special > 0) text(g, `ویژه ${Math.ceil(p.cd.special)}`, 76, 23, 7, '#ffe14a', 'left');
+
+    // ---------- امتیاز و نجات ----------
+    text(g, String(game.score), W - 6, 11, 11, '#fff', 'right');
     text(g, `نجات ${game.rescued}/${game.totalCages}`, W - 6, 24, 9, '#8fe0ff', 'right');
+
+    // ---------- نوار جان رئیس ----------
     const boss = game.boss;
     if (boss && boss.active && !boss.dead) {
-      const bw = Math.min(220, W - 180);
-      g.fillStyle = '#000'; g.fillRect((W - bw) / 2 - 1, 29, bw + 2, 7);
-      g.fillStyle = '#e0392b'; g.fillRect((W - bw) / 2, 30, bw * boss.hp / boss.maxHp, 5);
+      // نوار در فضای آزاد سمت راست پنل قهرمان می‌نشیند تا روی نام نیفتد
+      const bw = Math.max(90, Math.min(200, W - 172));
+      const bx = Math.max(160, W - bw - 10);
+      g.fillStyle = 'rgba(0,0,0,.75)'; g.fillRect(bx - 2, 29, bw + 4, 9);
+      g.fillStyle = 'rgba(255,255,255,.15)'; g.fillRect(bx, 31, bw, 5);
+      const fill = bw * clamp(boss.hp / boss.maxHp, 0, 1);
+      g.fillStyle = '#e0392b'; g.fillRect(bx, 31, fill, 5);
+      g.fillStyle = '#ff8a7a'; g.fillRect(bx, 31, fill, 1.5);
     }
+
     // دکمهٔ توقف
     const L = Input.layout();
     g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(L.pause.x - 10, 3, 20, 20);
     g.fillStyle = '#fff'; g.fillRect(L.pause.x - 5, 8, 3, 10); g.fillRect(L.pause.x + 2, 8, 3, 10);
-    if (game.msgT > 0) text(g, game.msg, W / 2, 54, 12, '#ffe14a');
-    if (Input.usingTouch) touchControls(g, L);
+
+    // ---------- پیام وسط صفحه ----------
+    const playing = game.state === 'play' || game.state === 'escape';
+    if (playing && game.msgT > 0) {
+      g.globalAlpha = Math.min(1, game.msgT * 2);
+      const mw = Math.min(W - 24, game.msg.length * 7.2 + 24);
+      g.fillStyle = 'rgba(4,10,16,.55)'; roundRect(g, W / 2 - mw / 2, 46, mw, 18, 9); g.fill();
+      text(g, game.msg, W / 2, 55, 11, '#ffe14a');
+      g.globalAlpha = 1;
+    }
+    if (playing && Input.usingTouch) touchControls(g, L, game);
   }
 
-  function touchControls(g, L) {
-    const s = Input.state;
+  function touchControls(g, L, game) {
+    const s = Input.state, p = game.player, Hh = HEROES[p.hero];
     const circle = (x, y, r, on) => {
       g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2);
       g.fillStyle = on ? 'rgba(255,225,74,.55)' : 'rgba(0,0,0,.3)'; g.fill();
@@ -159,7 +250,19 @@ const Render = (() => {
     };
     arrow(-1, 0, s.left); arrow(1, 0, s.right); arrow(0, -1, s.up); arrow(0, 1, s.down);
     const labels = { fire: 'آتش', jump: 'پرش', knife: 'ضربه', special: 'ویژه', ...Input.extra };
-    for (const b of L.buttons) { circle(b.x, b.y, b.r, s[b.id]); text(g, labels[b.id], b.x, b.y, b.r > 20 ? 11 : 9, '#fff'); }
+    for (const b of L.buttons) {
+      const on = s[b.id];
+      // مهارت ویژهٔ قهرمان‌های ساده با «مهمات» کار می‌کند، کیت‌ها با کول‌داون
+      const out = b.id === 'special' && Hh.ammo > 0 && p.ammo <= 0;
+      const cd = b.id === 'special' ? (Hh.ammo ? 0 : p.cd.special || 0) : b.id === 's1' ? p.cd.s1 || 0 : b.id === 's2' ? p.cd.s2 || 0 : 0;
+      circle(b.x, b.y, b.r, on);
+      if (out) { g.fillStyle = 'rgba(0,0,0,.55)'; g.beginPath(); g.arc(b.x, b.y, b.r, 0, 6.3); g.fill(); }
+      text(g, out ? 'تمام' : labels[b.id], b.x, b.y, b.r > 20 ? 11 : 9, out ? '#7f8b96' : '#fff');
+      if (cd > 0 && !out) {
+        g.strokeStyle = 'rgba(255,225,74,.85)'; g.lineWidth = 2.5;
+        g.beginPath(); g.arc(b.x, b.y, b.r - 2, -1.5708, -1.5708 + 6.2832 * clamp(1 - cd / 1.6, 0, 1)); g.stroke();
+      }
+    }
   }
 
   // قهرمان کامل (بدن + سلاح) با کف پا در (x, y)
@@ -200,5 +303,5 @@ const Render = (() => {
     }
   }
 
-  return { init, setTheme, background, terrain, hud, text, hero, decor, rain };
+  return { init, setTheme, background, terrain, hud, text, hero, decor, rain, panel, card, badge, hurt, roundRect };
 })();

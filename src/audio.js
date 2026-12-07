@@ -1,7 +1,7 @@
 'use strict';
 /* صداها با WebAudio ساخته می‌شوند؛ هیچ فایل صوتی لازم نیست */
 const Sound = (() => {
-  let ac = null, master = null, noiseBuf = null, muted = false;
+  let ac = null, master = null, noiseBuf = null, muted = !Save.sound;
   const last = {};
   function unlock() {
     if (!ac) {
@@ -62,7 +62,11 @@ const Sound = (() => {
       if (last[name] && t - last[name] < 0.04) return;
       last[name] = t; fx[name] && fx[name]();
     },
-    toggle() { muted = !muted; return muted; },
+    toggle() {
+      muted = !muted; Save.setSound(!muted);
+      if (!muted) unlock();
+      return muted;
+    },
     get muted() { return muted; },
   };
 })();

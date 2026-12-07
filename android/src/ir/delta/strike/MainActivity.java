@@ -25,6 +25,9 @@ public class MainActivity extends Activity {
         s.setJavaScriptEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setTextZoom(100);
+        // ذخیرهٔ پیشرفت بازی (رکورد، قهرمان انتخابی، ادامهٔ بازی)
+        s.setDomStorageEnabled(true);
+        s.setDatabaseEnabled(true);
         // هیچ صفحهٔ دیگری داخل برنامه باز نمی‌شود، تا پل جاوا فقط در دسترس خود بازی باشد
         web.setWebViewClient(new WebViewClient() {
             @Override
@@ -74,6 +77,18 @@ public class MainActivity extends Activity {
     private class Bridge {
         @JavascriptInterface
         public void ready() { updater.setBooting(false); }
+
+        /** خواندن یک مقدار ذخیره‌شده (JSON بازی) */
+        @JavascriptInterface
+        public String kvGet(String key) {
+            return getSharedPreferences("save", MODE_PRIVATE).getString(key, null);
+        }
+
+        /** نوشتن مقدار در حافظهٔ خصوصی برنامه */
+        @JavascriptInterface
+        public void kvSet(String key, String value) {
+            getSharedPreferences("save", MODE_PRIVATE).edit().putString(key, value).commit();
+        }
 
         @JavascriptInterface
         public void check() {
