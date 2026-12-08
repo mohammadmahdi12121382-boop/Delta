@@ -111,5 +111,5 @@ function buildLevel1() {
     else if (r < 0.28) decor.push({ kind: 'bush', x, y, v: Math.floor(r * 90) % 6 });
   }
 
-  return { world, things, decor, theme: 'jungle', rescueX: 222, bossMsg: 'هشدار: هلیکوپتر زرهی!', bossGate: 210 * D.TILE, name: 'مرحلهٔ ۱ — اردوگاه جنگلی' };
+  return { world, things, decor, theme: 'jungle', rescueX: 222, bossMsg: 'هشدار: ترورکوپتر!', bossGate: 210 * D.TILE, arena: [198 * D.TILE, 249 * D.TILE], name: 'مرحلهٔ ۱ — اردوگاه جنگلی' };
 }

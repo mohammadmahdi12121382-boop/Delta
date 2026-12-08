@@ -3,21 +3,44 @@
 const Render = (() => {
   let layers = null;
   const THEMES = {
-    jungle: { sky: ['#3a5870', '#87a0ab'], hills: ['#35586f', '#274459', '#1a3042'], palms: [7, 6, 8], clouds: true, g0: '#2c5018', g1: '#3a6a1c', g2: '#6a9a2c', tint: null },
-    hive: { sky: ['#120a24', '#4a2250'], hills: ['#4a2a6a', '#34194f', '#220f38'], palms: [0, 0, 0], clouds: false, g0: '#5a2a7a', g1: '#7a3f9f', g2: '#d070f0', tint: 'rgba(120,40,160,.32)' },
+    jungle: {
+      sky: ['#2e5374', '#6f97a6', '#c6d2c4'], hills: ['#35586f', '#274459', '#1a3042'], palms: [7, 6, 8], clouds: true,
+      g0: '#2c5018', g1: '#3a6a1c', g2: '#6a9a2c', tint: null, birds: true,
+      sun: ['rgba(255,240,190,.8)', 'rgba(255,214,120,.26)'], sunX: 0.74, sunY: 40, sunR: 92, haze: 'rgba(206,222,206,.26)',
+    },
+    hive: {
+      sky: ['#0d0720', '#2a1240', '#6a2a5e'], hills: ['#4a2a6a', '#34194f', '#220f38'], palms: [0, 0, 0], clouds: false,
+      g0: '#5a2a7a', g1: '#7a3f9f', g2: '#d070f0', tint: 'rgba(120,40,160,.32)', birds: false,
+      sun: ['rgba(214,170,255,.6)', 'rgba(140,70,210,.24)'], sunX: 0.24, sunY: 46, sunR: 104, haze: 'rgba(150,70,200,.2)',
+    },
   };
   let TH = THEMES.jungle, THN = 'jungle';
+  let gradW = 0, skyGrad = null, sunGrad = null, hazeGrad = null;
   function setTheme(n) {
     if (n === THN && layers) return;
-    THN = n; TH = THEMES[n]; Sprites.setTheme(TH.tint); init();
+    THN = n; TH = THEMES[n]; Sprites.setTheme(TH.tint); gradW = 0; init();
   }
-  function silhouettes(color, base, amp, palms, seed) {
+  function makeGrads(g) {
+    const W = D.viewW, H = D.VIEW_H;
+    if (gradW === W && skyGrad) return;
+    gradW = W;
+    skyGrad = g.createLinearGradient(0, 0, 0, H);
+    skyGrad.addColorStop(0, TH.sky[0]); skyGrad.addColorStop(0.55, TH.sky[1]); skyGrad.addColorStop(1, TH.sky[2]);
+    const sx = W * TH.sunX, sy = TH.sunY;
+    sunGrad = g.createRadialGradient(sx, sy, 3, sx, sy, TH.sunR);
+    sunGrad.addColorStop(0, TH.sun[0]); sunGrad.addColorStop(0.42, TH.sun[1]); sunGrad.addColorStop(1, 'rgba(0,0,0,0)');
+    hazeGrad = g.createLinearGradient(0, H * 0.52, 0, H);
+    hazeGrad.addColorStop(0, 'rgba(0,0,0,0)'); hazeGrad.addColorStop(1, TH.haze);
+  }
+
+  function silhouettes(color, base, amp, palms, seed, spires) {
     const c = document.createElement('canvas'); c.width = 512; c.height = D.VIEW_H;
     const g = c.getContext('2d'); g.fillStyle = color;
     for (let x = 0; x < 512; x += 8) {
       const k = x / 512 * Math.PI * 2;
       const h = base + Math.round((Math.sin(k * 2 + seed) + Math.sin(k * 5 + seed * 2) * 0.5) * amp / 4) * 4 + Math.floor(hash(x, seed) * 3) * 4;
       g.fillRect(x, D.VIEW_H - h, 8, h);
+      g.fillRect(x + 2, D.VIEW_H - h - 3, 4, 3);
     }
     for (let i = 0; i < palms; i++) {
       const x = Math.floor((i + hash(i, seed) * 0.6) * 512 / palms), top = D.VIEW_H - base - 24 - Math.floor(hash(seed, i) * 50);
@@ -27,77 +50,145 @@ const Render = (() => {
         for (let s = 0; s < 7; s++) g.fillRect(x + dir * s * 4, top - lift + Math.floor(s * s * (0.5 + (2 - (a >> 1)) * 0.15)), 8, 6);
       }
     }
+    if (spires) for (let i = 0; i < 4; i++) {                       // برج‌های کندو
+      const x = 30 + i * 128 + Math.floor(hash(i, seed) * 46), top = D.VIEW_H - base - 34 - Math.floor(hash(seed, i) * 26);
+      g.fillRect(x, top, 15, D.VIEW_H - top);
+      g.beginPath(); g.ellipse(x + 7, top, 10, 7, 0, 0, 6.2832); g.fill();
+      for (let k = 0; k < 4; k++) g.fillRect(x + 2 + (k % 2) * 7, top + 14 + k * 9, 4, 5);
+    }
     return c;
   }
   function init() {
     layers = [
-      { img: silhouettes(TH.hills[0], 95, 24, TH.palms[0], 3), p: 0.15 },
-      { img: silhouettes(TH.hills[1], 70, 22, TH.palms[1], 11), p: 0.3 },
-      { img: silhouettes(TH.hills[2], 38, 18, TH.palms[2], 29), p: 0.5 },
+      { img: silhouettes(TH.hills[0], 95, 24, TH.palms[0], 3, THN === 'hive'), p: 0.15 },
+      { img: silhouettes(TH.hills[1], 70, 22, TH.palms[1], 11, THN === 'hive'), p: 0.3 },
+      { img: silhouettes(TH.hills[2], 38, 18, TH.palms[2], 29, THN === 'hive'), p: 0.5 },
     ];
   }
   function background(g, camX, camY) {
-    const W = D.viewW, H = D.VIEW_H;
-    const sky = g.createLinearGradient(0, 0, 0, H);
-    sky.addColorStop(0, TH.sky[0]); sky.addColorStop(1, TH.sky[1]);
-    g.fillStyle = sky; g.fillRect(0, 0, W, H);
-    if (!TH.clouds) {                                      // هاگ‌های درخشان
-      const tt = Date.now() / 1000;
-      for (let i = 0; i < 36; i++) {
-        const x = ((hash(i, 5) * 900 - camX * 0.1 + Math.sin(tt * 0.5 + i) * 8) % 480 + 480) % 480, y = (hash(i, 6) * H + tt * (6 + hash(i, 7) * 10)) % H;
-        g.fillStyle = i % 3 ? 'rgba(160,255,120,.5)' : 'rgba(220,140,255,.5)'; g.fillRect(Math.round(x), Math.round(y), 2, 2);
+    const W = D.viewW, H = D.VIEW_H, tt = Date.now() / 1000;
+    makeGrads(g);
+    g.fillStyle = skyGrad; g.fillRect(0, 0, W, H);
+    g.fillStyle = sunGrad; g.fillRect(0, 0, W, H * 0.85);
+    // ابرهای نرم سه‌لایه
+    if (TH.clouds) {
+      for (let i = 0; i < 6; i++) {
+        const s = 0.65 + hash(i, 3) * 0.8;
+        const x = ((i * 168 - camX * 0.05 + 40) % 860 + 860) % 860 - 130;
+        const y = 18 + (i * 41) % 62;
+        g.fillStyle = 'rgba(28,44,54,.10)';
+        g.beginPath(); g.ellipse(x + 40 * s, y + 8 * s, 46 * s, 9 * s, 0, 0, 6.2832); g.fill();
+        g.fillStyle = 'rgba(255,255,255,.26)';
+        g.beginPath(); g.ellipse(x + 38 * s, y, 44 * s, 10 * s, 0, 0, 6.2832); g.fill();
+        g.beginPath(); g.ellipse(x + 18 * s, y + 3 * s, 20 * s, 8 * s, 0, 0, 6.2832); g.fill();
+        g.fillStyle = 'rgba(255,255,255,.5)';
+        g.beginPath(); g.ellipse(x + 30 * s, y - 3 * s, 24 * s, 4 * s, 0, 0, 6.2832); g.fill();
+      }
+    } else {
+      for (let i = 0; i < 40; i++) {                          // هاگ‌های درخشان
+        const x = ((hash(i, 5) * 900 - camX * 0.1 + Math.sin(tt * 0.5 + i) * 8) % 480 + 480) % 480;
+        const y = (hash(i, 6) * H + tt * (6 + hash(i, 7) * 10)) % H;
+        g.fillStyle = i % 3 ? 'rgba(160,255,120,.5)' : 'rgba(220,140,255,.5)';
+        g.fillRect(Math.round(x), Math.round(y), 2, 2);
       }
     }
-    g.fillStyle = 'rgba(255,255,255,.35)';
-    for (let i = 0; i < (TH.clouds ? 5 : 0); i++) {
-      const x = ((i * 160 - camX * 0.05) % 800 + 800) % 800 - 100, y = 20 + (i * 37) % 60;
-      g.fillRect(x, y, 70, 12); g.fillRect(x + 14, y - 8, 36, 8);
+    // پرنده‌های دوردست
+    if (TH.birds) {
+      g.strokeStyle = 'rgba(24,38,46,.42)'; g.lineWidth = 1;
+      for (let i = 0; i < 4; i++) {
+        const x = ((hash(i, 9) * 820 - camX * 0.08 + tt * 12) % 860 + 860) % 860 - 30;
+        const y = 26 + hash(i, 11) * 36 + Math.sin(tt * 1.3 + i) * 2;
+        g.beginPath(); g.moveTo(x - 3, y); g.lineTo(x, y - 2); g.lineTo(x + 3, y); g.stroke();
+      }
     }
     for (const L of layers) {
       const ox = -Math.floor((camX * L.p) % 512), oy = Math.round(clamp((200 - camY) * L.p * 0.4, -10, 40));
-      for (let x = ox; x < W; x += 512) {
-        g.drawImage(L.img, x, oy);
-      }
+      for (let x = ox; x < W; x += 512) g.drawImage(L.img, x, oy);
     }
+    g.fillStyle = hazeGrad; g.fillRect(0, H * 0.52, W, H * 0.48);
   }
   function terrain(g, world, camX, camY) {
     const S = D.TILE;
     const x0 = Math.max(0, Math.floor(camX / S)), x1 = Math.min(world.w - 1, Math.ceil((camX + D.viewW) / S));
     const y0 = Math.max(0, Math.floor(camY / S)), y1 = Math.min(world.h - 1, Math.ceil((camY + D.VIEW_H) / S));
+    const solid = v => v !== T.EMPTY;
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
       const i = world.i(x, y), px = x * S, py = y * S, t = world.tiles[i], b = world.back[i];
       if (!t && b) g.drawImage(b === 2 ? Sprites.backWood() : Sprites.backWall(Math.floor(hash(x, y) * 4)), px, py);
       if (world.ladders[i]) g.drawImage(Sprites.ladder(), px, py);
       if (!t) continue;
       g.drawImage(Sprites.tile(t, Math.floor(hash(x, y) * 4)), px, py);
+      const up = world.get(x, y - 1), dn = world.get(x, y + 1), lf = world.get(x - 1, y), rt = world.get(x + 1, y);
+      // برجستگی لبه‌ها؛ نور از بالا-چپ
+      if (!solid(up)) { g.fillStyle = 'rgba(255,255,255,.07)'; g.fillRect(px, py, S, 1); }
+      else { g.fillStyle = 'rgba(0,0,0,.15)'; g.fillRect(px, py, S, 2); }
+      if (!solid(dn)) { g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(px, py + S - 2, S, 2); }
+      if (!solid(lf)) { g.fillStyle = 'rgba(255,255,255,.045)'; g.fillRect(px, py, 1, S); }
+      else { g.fillStyle = 'rgba(0,0,0,.08)'; g.fillRect(px, py, 1, S); }
+      if (!solid(rt)) { g.fillStyle = 'rgba(0,0,0,.16)'; g.fillRect(px + S - 2, py, 2, S); }
       if (t === T.DIRT) {
-        if (world.get(x, y - 1) === T.EMPTY) {          // لبهٔ سنگی و چمن
-          g.fillStyle = '#55584a'; g.fillRect(px, py + 3, S, 8);
-          g.fillStyle = '#787c66'; g.fillRect(px + 1, py + 4, S - 2, 2);
-          g.fillStyle = '#2c2e24'; g.fillRect(px, py + 11, S, 2); g.fillRect(px + (x % 2 ? 0 : 9), py + 4, 1, 7);
-          if (hash(x, y + 3) > 0.7) { g.fillRect(px + 4, py + 6, 8, 4); g.fillStyle = '#6a6d58'; g.fillRect(px + 5, py + 7, 6, 2); }
-          if (hash(x + 5, y) > 0.72) for (let k = 0; k < 3; k++) {
+        if (!solid(up)) {                                   // لبهٔ زمین: خاک روشن، سنگ و چمن
+          g.fillStyle = '#4b4d3f'; g.fillRect(px, py + 2, S, 7);
+          g.fillStyle = '#5f6150'; g.fillRect(px, py + 3, S, 2);
+          g.fillStyle = '#292b20'; g.fillRect(px, py + 9, S, 2);
+          for (let k = 0; k < 3; k++) {
+            const sx = px + 1 + k * 5 + Math.floor(hash(x, k) * 2);
+            g.fillStyle = k % 2 ? '#6e705c' : '#565844'; g.fillRect(sx, py + 5, 2, 3);
+          }
+          if (hash(x, y + 3) > 0.72) { g.fillStyle = '#6a6d58'; g.fillRect(px + 4, py + 6, 8, 3); g.fillStyle = '#828570'; g.fillRect(px + 5, py + 6, 6, 1); }
+          g.fillStyle = TH.g0; g.fillRect(px, py + 1, S, 3);
+          g.fillStyle = TH.g1; g.fillRect(px, py, S, 2);
+          g.fillStyle = TH.g2; g.fillRect(px, py, S, 1);
+          for (let k = 0; k < 6; k++) {
+            const h = 1 + Math.floor(hash(x * 6 + k, y) * 4);
+            g.fillStyle = k % 2 ? TH.g1 : TH.g2;
+            g.fillRect(px + k * 3 + 1, py - h, 1, h + 1);
+          }
+          if (hash(x + 5, y) > 0.7) for (let k = 0; k < 3; k++) {
             const fx = px + 2 + k * 5, fh = 3 + Math.floor(hash(x + k, y) * 4);
-            g.fillStyle = TH.g0; g.fillRect(fx, py - fh, 1, fh); g.fillStyle = k % 2 ? '#e0402c' : '#f26a2c'; g.fillRect(fx - 1, py - fh - 2, 3, 2);
+            g.fillStyle = TH.g0; g.fillRect(fx, py - fh, 1, fh);
+            g.fillStyle = k % 2 ? '#e0402c' : '#f2b02c'; g.fillRect(fx - 1, py - fh - 2, 3, 2);
           }
-          g.fillStyle = TH.g1; g.fillRect(px, py, S, 4);
-          g.fillStyle = TH.g2; g.fillRect(px, py - 1, S, 2);
-          for (let k = 0; k < 4; k++) {
-            const r = hash(x * 4 + k, y);
-            g.fillStyle = TH.g2; g.fillRect(px + k * 4 + 1, py - 1 - Math.floor(r * 4), 1, Math.floor(r * 4));
-            g.fillStyle = TH.g1; g.fillRect(px + k * 4 + 2, py + 3, 2, Math.floor(r * 5));
-          }
+        } else if (!solid(lf) || !solid(rt)) {
+          g.fillStyle = '#6a4a28';
+          g.fillRect(!solid(lf) ? px : px + S - 2, py + 4 + Math.floor(hash(x, y) * 6), 2, 3);
         }
-        if (world.get(x, y + 1) === T.EMPTY && hash(x, y + 9) > 0.55) { g.fillStyle = '#3f6a22'; g.fillRect(px + 4, py + S, 2, 3 + Math.floor(hash(y, x) * 7)); }
+        if (!solid(dn) && hash(x, y + 9) > 0.62) { g.fillStyle = '#3f6a22'; g.fillRect(px + 4, py + S, 2, 2 + Math.floor(hash(y, x) * 6)); }
+      }
+      if (t === T.STONE && !solid(up) && hash(x, y + 4) > 0.42) {          // خزه روی سنگ
+        g.fillStyle = '#587a2c'; g.fillRect(px + 1, py, S - 2, 1);
+        g.fillStyle = '#6f9638'; g.fillRect(px + 2 + Math.floor(hash(x, y) * 6), py - 1, 3, 1);
       }
       if (t === T.THATCH) {
         for (let k = 0; k < S; k += 2) { g.fillStyle = k % 4 ? '#c8942c' : '#ecc052'; g.fillRect(px + k, py + S - 1, 2, 2 + Math.floor(hash(x * 8 + k, y) * 5)); }
-        if (world.get(x, y - 1) === T.EMPTY) { g.fillStyle = '#5a3a1c'; g.fillRect(px - 1, py - 5, S + 2, 5); g.fillStyle = '#8a6030'; g.fillRect(px - 1, py - 5, S + 2, 1); g.fillStyle = '#d8c880'; g.fillRect(px + 6, py - 5, 2, 5); }
+        if (!solid(up)) { g.fillStyle = '#5a3a1c'; g.fillRect(px - 1, py - 5, S + 2, 5); g.fillStyle = '#8a6030'; g.fillRect(px - 1, py - 5, S + 2, 1); g.fillStyle = '#d8c880'; g.fillRect(px + 6, py - 5, 2, 5); }
       }
-      if (t === T.WOOD && world.get(x, y - 1) === T.EMPTY && x % 2) { g.fillStyle = '#d8c880'; g.fillRect(px + 5, py, 2, 7); g.fillRect(px + 9, py, 2, 7); }
+      if (t === T.WOOD && !solid(up) && x % 2) { g.fillStyle = '#d8c880'; g.fillRect(px + 5, py, 2, 7); g.fillRect(px + 9, py, 2, 7); }
       const stain = world.stains.get(i);
       if (stain) for (const s of stain) { g.fillStyle = s.c; g.fillRect(px + s.x, py + s.y, 2, 2); }
-      if (world.hp[i] < TILE_HP[t]) { g.fillStyle = 'rgba(0,0,0,.5)'; g.fillRect(px + 4, py + 3, 2, 6); g.fillRect(px + 6, py + 8, 5, 2); }
+      if (world.hp[i] < TILE_HP[t]) {
+        g.fillStyle = 'rgba(0,0,0,.5)'; g.fillRect(px + 4, py + 3, 2, 6); g.fillRect(px + 6, py + 8, 5, 2);
+        if (world.hp[i] < TILE_HP[t] * 0.5) { g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(px + 9, py + 4, 1, 5); g.fillRect(px + 2, py + 9, 4, 1); }
+      }
+    }
+    // پوشش آویزان زیر لبه‌ها (بعد از زمین تا زیر دیوار پشتی گم نشود)
+    for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) {
+      const t = world.get(x, y);
+      if (t !== T.DIRT && t !== T.STONE) continue;
+      if (solid(world.get(x, y + 1))) continue;
+      const px = x * S, py = y * S, r = hash(x * 7 + 3, y * 5 + 1);
+      if (THN === 'hive') {
+        if (r > 0.62) {
+          const len = 4 + Math.floor(r * 9);
+          g.fillStyle = '#2a1648'; g.fillRect(px + 3, py + S, 2, len);
+          g.fillStyle = r > 0.85 ? '#c8ff7a' : '#8a4fc0'; g.fillRect(px + 2, py + S + len - 2, 4, 2);
+        }
+      } else if (r > 0.5) {
+        const len = 3 + Math.floor(hash(x, y * 3) * 9), ox = 2 + Math.floor(hash(y, x) * 11);
+        g.fillStyle = '#2f5a1e'; g.fillRect(px + ox, py + S, 1, len);
+        g.fillStyle = '#4a8228'; g.fillRect(px + ox, py + S, 1, Math.max(1, len - 3));
+        if (r > 0.86) { g.fillStyle = r > 0.93 ? '#e8c040' : '#8fd050'; g.fillRect(px + ox - 1, py + S + len, 2, 2); }
+      }
     }
     for (const f of world.falling) {
       const jitter = f.delay > 0 ? rand(-1, 1) : 0;
@@ -213,8 +304,9 @@ const Render = (() => {
       g.fillStyle = 'rgba(0,0,0,.75)'; g.fillRect(bx - 2, 29, bw + 4, 9);
       g.fillStyle = 'rgba(255,255,255,.15)'; g.fillRect(bx, 31, bw, 5);
       const fill = bw * clamp(boss.hp / boss.maxHp, 0, 1);
-      g.fillStyle = '#e0392b'; g.fillRect(bx, 31, fill, 5);
-      g.fillStyle = '#ff8a7a'; g.fillRect(bx, 31, fill, 1.5);
+      g.fillStyle = boss.bar || '#e0392b'; g.fillRect(bx, 31, fill, 5);
+      g.fillStyle = 'rgba(255,255,255,.45)'; g.fillRect(bx, 31, fill, 1.5);
+      if (boss.label) text(g, boss.label, bx + bw / 2, 42, 7.5, boss.tint || '#ffc8c0');
     }
 
     // دکمهٔ توقف

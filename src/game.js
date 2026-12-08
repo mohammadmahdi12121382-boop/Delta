@@ -19,8 +19,8 @@ class Game {
       else if (ENEMY_TYPES[t.type]) this.enemies.push(new Enemy(t.type, x, y));
       else if (t.type === 'cage') { this.props.push(new Cage(x, y)); this.totalCages++; }
       else if (t.type === 'flag') this.props.push(new Flag(x, y));
-      else if (t.type === 'boss') { this.boss = new Boss(x, y); this.enemies.push(this.boss); }
-      else if (t.type === 'worm') { this.boss = new Worm(x, y); this.enemies.push(this.boss); }
+      else if (t.type === 'boss') { this.boss = new Terrorcopter(x, y); this.enemies.push(this.boss); }
+      else if (t.type === 'worm') { this.boss = new Acidkrawler(x, y); this.enemies.push(this.boss); }
       else this.props.push(new Prop(t.type, x, y));
     }
     this.player = new Player(this.checkpoint.x, this.checkpoint.y, carry ? carry.hero : Menu.startHero);
@@ -434,6 +434,28 @@ class Game {
       g.drawImage(Sprites.man(c.kind, 'fall'), -18, -20); g.restore();
     }
     const vis = o => o.x < cx + D.viewW + 40 && o.x + (o.w || 0) > cx - 40;
+    // سایهٔ نرم موجودات روی زمین (عمق می‌دهد)
+    const groundBelow = (o) => {
+      let y = o.y + o.h;
+      for (let i = 0; i < 26; i++, y += 6) if (this.world.solidAt(o.cx, y + 2)) return y;
+      return null;
+    };
+    const shadowOf = (o, scale, alpha) => {
+      const gy = groundBelow(o);
+      if (gy === null) return;
+      const drop = Math.max(0, gy - (o.y + o.h));
+      if (drop > 240) return;
+      const w = Math.max(8, (o.w || 16) * scale) * (1 - Math.min(0.35, drop / 700));
+      g.globalAlpha = clamp(alpha * (1 - drop / 320), 0, alpha);
+      g.drawImage(Sprites.shadow(), Math.round(o.cx - w / 2), Math.round(gy - 3), w, 9);
+      g.globalAlpha = 1;
+    };
+    for (const o of this.props) if (vis(o)) shadowOf(o, 1.25, 0.5);
+    for (const e of this.enemies) {
+      if (e === this.boss) { if (e.active && !e.dead) shadowOf(e, 2.6, 0.34); continue; }
+      if (vis(e) && !e.dead) shadowOf(e, e.alien ? 1.15 : 1.3, 0.5);
+    }
+    if (!this.player.dead) shadowOf(this.player, 1.25, 0.55);
     for (const o of this.props) if (vis(o)) o.draw(g, this.time);
     for (const e of this.enemies) if ((vis(e) || e.big) && (e !== this.boss || e.active)) e.draw(g, this.time);
     if (this.chopper) this.drawChopper(g);

@@ -1,5 +1,5 @@
 'use strict';
-/* دشمن‌ها: گشت‌زنی، هشدار «!»، حمله؛ و رئیس مرحله (هلیکوپتر زرهی) */
+/* دشمن‌ها: گشت‌زنی، هشدار «!»، حمله؛ و رئیس مرحله (ترورکوپتر — هلیکوپتر زرهی) */
 const ENEMY_TYPES = {
   grunt: { hp: 1, speed: 38, range: 190, rate: 1.4, windup: 0.32, score: 100 },
   sniper: { hp: 1, speed: 0, range: 300, rate: 2.2, windup: 0.8, score: 150 },
@@ -268,69 +268,157 @@ class Enemy extends Body {
   }
 }
 
-class Boss {
+class Terrorcopter {
   constructor(x, y) {
-    Object.assign(this, { x: x - 40, y: y - 20, w: 80, h: 34, hp: 120, maxHp: 120, t: 0, cool: 2, mode: 0, active: false, dead: false, flash: 0, dying: -1, homeY: y - 20, dir: -1, vx: 0, shots: 0, score: 5000 });
+    Object.assign(this, {
+      x: x - 66, y: y - 32, w: 132, h: 50, hp: 200, maxHp: 200,
+      t: rand(0, 9), cool: 1.4, mode: 0, active: false, dead: false, flash: 0, hitT: 0,
+      dying: -1, homeY: y - 32, dir: -1, vx: 0, vy: 0, shots: 0, burst: 0,
+      score: 6000, big: true, label: 'ترورکوپتر', bar: '#e0392b', tint: '#ffc8c0', tilt: 0, smokeT: 0, spawnT: 2,
+      gunT: 0, rage: false,
+    });
   }
   get cx() { return this.x + this.w / 2; }
   get cy() { return this.y + this.h / 2; }
+  get lowHp() { return this.hp < this.maxHp * 0.5; }
+  get critical() { return this.hp < this.maxHp * 0.25; }
+
   hurt(dmg, dir, game) {
-    if (!this.active || this.dying >= 0) return;
-    this.hp -= dmg; this.flash = 0.06; Sound.play('hit');
-    if (this.hp <= 0) { this.hp = 0; this.dying = 2.2; }
+    if (!this.active || this.dying >= 0 || this.dead) return;
+    this.hp -= dmg; this.flash = 0.07; this.hitT = 0.14;
+    Sound.play('hit');
+    if (!this.rage && this.hp <= this.maxHp * 0.5) {
+      this.rage = true;
+      game.say('زرهٔ ترورکوپتر ترک خورد — موشک‌ها آزاد شدند!', 2.4);
+      game.explode(this.cx + rand(-40, 40), this.cy + rand(-12, 12), 26, true);
+      Sound.play('boom');
+    }
+    if (this.hp <= 0) { this.hp = 0; this.dying = 2.8; Sound.play('boom'); game.shake(6); }
   }
+  // انفجار فقط وقتی به بدنه نزدیک باشد
+  blast(x, y, r, game) {
+    if (!this.active || this.dying >= 0 || this.dead) return;
+    if (Math.abs(x - this.cx) < this.w / 2 + r * 0.7 && Math.abs(y - this.cy) < this.h / 2 + r * 0.7) this.hurt(9, 0, game);
+  }
+  gunPos() { return { x: this.cx + this.dir * 104, y: this.cy + 21 }; }
+
   update(dt, game) {
-    this.t += dt; this.flash -= dt;
+    this.t += dt; this.flash -= dt; this.hitT -= dt; this.gunT -= dt;
     if (!this.active) return;
     const p = game.player;
+    // ---------- دود و آتش موتور ----------
+    if (this.dying < 0) {
+      this.smokeT -= dt;
+      if (this.smokeT <= 0 && this.lowHp) {
+        this.smokeT = this.critical ? 0.05 : 0.1;
+        const ex = this.cx - this.dir * 32, ey = this.cy - 12;
+        game.particle(ex + rand(-4, 4), ey + rand(-3, 3), -this.dir * rand(8, 36), rand(-46, -12), pick(['#2c2c2c', '#4a4a4a', '#6a6a6a']), rand(0.4, 0.9), rand(3, 6), -20);
+        if (this.critical) game.particle(ex + rand(-5, 5), ey + rand(-4, 4), -this.dir * rand(20, 60), rand(-64, -22), pick(['#ffd24a', '#ff8a1e', '#e0392b']), rand(0.12, 0.3), rand(2, 4), 0);
+      }
+      // گرد و غبار جریان ملخ روی زمین
+      if (Math.random() < 0.3) {
+        const dx = this.cx + rand(-26, 26);
+        let gy = this.cy + 24;
+        while (gy < this.cy + 170 && !game.world.solidAt(dx, gy)) gy += 10;
+        if (gy < this.cy + 170) game.dust(dx, gy, 1);
+      }
+    }
+    // ---------- مرگ ----------
     if (this.dying >= 0) {
-      this.dying -= dt; this.y += 28 * dt;
-      if (Math.random() < 0.18) game.explode(this.x + rand(0, this.w), this.y + rand(0, this.h), 24, true);
+      this.dying -= dt;
+      this.tilt += dt * (1.4 + (2.8 - this.dying) * 2.1);
+      this.x += this.vx * dt; this.vx *= 1 - 0.8 * dt;
+      this.y += (16 + (2.8 - this.dying) * 34) * dt;
+      // پیش از هر انفجار تازه، مرگ را قطعی کن تا انفجار خودش تایمر مرگ را ریست نکند
       if (this.dying < 0) {
         this.dead = true; game.score += this.score;
-        game.explode(this.cx, this.cy, 80, true); game.bossDefeated();
+        game.explode(this.cx, this.cy, 92, true);
+        game.explode(this.cx + rand(-44, 44), this.cy + rand(-20, 20), 62, true);
+        game.bossDefeated();
+        return;
       }
+      game.shake(3);
+      if (Math.random() < 0.5) game.explode(this.cx + rand(-60, 60), this.cy + rand(-22, 22), rand(16, 30), true);
+      if (Math.random() < 0.35) game.particle(this.cx + rand(-54, 54), this.cy + rand(-18, 18), rand(-50, 50), rand(-90, -20), pick(['#ffd24a', '#ff8a1e', '#e0392b', '#4a4a4a']), rand(0.2, 0.5), rand(3, 6), 0);
       return;
     }
-    const target = clamp(p.cx + Math.sin(this.t * 0.8) * 110, 202 * D.TILE, 244 * D.TILE);
-    this.vx += clamp(target - this.cx, -90, 90) * dt * 2; this.vx *= 1 - 1.5 * dt;
-    this.x += this.vx * dt;
+    // ---------- مانور ----------
+    const [a0, a1] = game.level.arena || [200 * D.TILE, 249 * D.TILE];
+    const tcx = clamp(p.cx + Math.sin(this.t * 0.55) * (this.rage ? 150 : 108), a0 + 88, a1 - 88);
+    this.vx += clamp(tcx - this.cx, -130, 130) * dt * (this.rage ? 2.7 : 1.9);
+    this.vx *= 1 - 1.7 * dt;
+    this.x = clamp(this.x + this.vx * dt, a0 - 16, a1 + 16 - this.w);
     this.dir = p.cx < this.cx ? -1 : 1;
-    const hover = this.mode === 1 ? this.homeY - 20 : this.homeY + 34;
-    this.y += (hover + Math.sin(this.t * 2.4) * 8 - this.y) * dt * 1.5;
-    this.cool -= dt;
-    if (this.cool <= 0 && !p.dead) {
-      const gx = this.cx + this.dir * 34, gy = this.y + 28;
-      if (this.mode === 0) {          // رگبار نشانه‌رو
-        const a = Math.atan2(p.cy - gy, p.cx - gx) + rand(-0.09, 0.09);
-        game.bullets.push(new Bullet(gx, gy, Math.cos(a) * 170, Math.sin(a) * 170, { friendly: false, life: 2.5, dig: 1 }));
-        Sound.play('enemyShot');
-        this.cool = 0.13; if (++this.shots >= 12) { this.shots = 0; this.mode = 1; this.cool = 1.2; }
-      } else {                        // بمباران
-        game.bombs.push({ x: this.cx, y: this.y + this.h, vy: 20, vx: this.vx * 0.5 });
-        this.cool = 0.4; if (++this.shots >= 5) {
-          this.shots = 0; this.mode = 0; this.cool = 1.6;
-          if (game.enemies.filter(e => e.kind === 'bomber' || e.kind === 'grunt').length < 3 && this.hp < this.maxHp * 0.7) {
-            const e = new Enemy(Math.random() < 0.5 ? 'bomber' : 'grunt', this.cx, this.y + this.h + 18);
-            e.alert(); game.enemies.push(e);
-          }
-        }
+    this.tilt = clamp(this.vx * 0.0022, -0.13, 0.13) + Math.sin(this.t * 1.6) * 0.015;
+    const low = this.homeY + 34, high = this.homeY - 26;
+    const want = this.mode === 1 ? high : low;
+    this.y += (want + Math.sin(this.t * 2.2) * 7 - this.y) * Math.min(1, dt * 2.2);
+    // ---------- نیروی کمکی در فاز خشم ----------
+    if (this.rage) {
+      this.spawnT -= dt;
+      if (this.spawnT <= 0) {
+        this.spawnT = rand(6, 8);
+        const kind = Math.random() < 0.5 ? 'bomber' : 'grunt';
+        const e = new Enemy(kind, this.cx + rand(-40, 40), this.y + this.h + 12);
+        e.alert(); game.enemies.push(e);
+        game.say('نیروی کمکی پیاده شد!', 1.6);
       }
     }
+    // ---------- شلیک ----------
+    this.cool -= dt;
+    if (this.cool > 0 || p.dead) return;
+    if (this.mode === 0) {                       // رگبار مسلسل چانه
+      const gun = this.gunPos();
+      const a = Math.atan2(p.cy - gun.y, p.cx - gun.x) + rand(-0.1, 0.1);
+      game.bullets.push(new Bullet(gun.x, gun.y, Math.cos(a) * 240, Math.sin(a) * 240, { friendly: false, life: 3, dmg: 1, dig: 1 }));
+      game.muzzle(gun.x, gun.y, sign(Math.cos(a)) || 1, 8);
+      Sound.play('enemyShot'); this.gunT = 0.1;
+      if (++this.burst >= (this.rage ? 16 : 11)) { this.burst = 0; this.mode = this.rage && p.cy > this.cy ? 2 : 1; this.cool = 1.15; }
+      else this.cool = this.rage ? 0.07 : 0.1;
+    } else if (this.mode === 1) {                // موشک از غلاف‌ها
+      for (const dx of [-34, 34]) {
+        const sx = this.cx + dx, sy = this.cy + 18;
+        const a = Math.atan2(p.cy - sy, p.cx - sx) + rand(-0.05, 0.05);
+        game.bullets.push(new Bullet(sx, sy, Math.cos(a) * 255, Math.sin(a) * 255, { friendly: false, life: 2.8, kind: 'rocket', dmg: 1, dig: 1 }));
+      }
+      game.shake(2); Sound.play('rocket');
+      if (++this.burst >= 2) { this.burst = 0; this.mode = 2; this.cool = 0.9; }
+      else this.cool = 0.32;
+    } else {                                     // بمباران ناپالم
+      game.bombs.push({ x: this.cx + rand(-10, 10), y: this.cy + 22, vx: this.vx * 0.5, vy: 30 });
+      Sound.play('hiss');
+      if (++this.burst >= 3) { this.burst = 0; this.mode = 0; this.cool = 1.4; }
+      else this.cool = 0.26;
+    }
   }
+
   draw(g, t) {
-    const x = Math.round(this.x), y = Math.round(this.y);
+    const x = Math.round(this.cx), y = Math.round(this.cy);
     g.save();
-    g.translate(x + 40, y);
-    g.scale(-this.dir, 1);              // دماغه رو به بازیکن
-    if (this.flash > 0) g.filter = 'brightness(2.4)';
-    g.drawImage(Sprites.heli(), -50, -8);
-    // ملخ اصلی و ملخ دم
-    const spin = Math.abs(Math.sin(t * 30)) * 44 + 8;
-    g.fillStyle = 'rgba(214,222,234,.55)'; g.fillRect(-12 - spin, -9, spin * 2, 2);
-    g.fillStyle = '#e8ecf0'; g.fillRect(-12 - spin * 0.8, -9, spin * 1.6, 1);
-    const tr = Math.abs(Math.sin(t * 40)) * 10 + 3;
-    g.fillStyle = 'rgba(214,222,234,.7)'; g.fillRect(43, 22 - tr, 2, tr * 2);
+    g.translate(x, y);
+    g.rotate(this.tilt);
+    g.scale(-this.dir, 1);
+    if (this.flash > 0) g.filter = 'brightness(2.1) saturate(1.3)';
+    g.drawImage(Sprites.terrorcopter(), -104, -46);
+    g.filter = 'none';
+    // ---------- ملخ اصلی ----------
+    const hubX = -10, hubY = -26;
+    const spin = 26 + Math.abs(Math.sin(t * (this.critical ? 19 : 27))) * (this.critical ? 56 : 74);
+    g.fillStyle = 'rgba(210,226,236,.10)';
+    g.beginPath(); g.ellipse(hubX, hubY, spin, 6, 0, 0, 6.2832); g.fill();
+    g.fillStyle = 'rgba(222,236,246,.6)'; g.fillRect(hubX - spin, hubY - 1, spin * 2, 2);
+    g.fillStyle = 'rgba(255,255,255,.8)'; g.fillRect(hubX - spin * 0.82, hubY - 1, spin * 1.64, 1);
+    for (let i = 0; i < 4; i++) {
+      const a = t * 26 + i * Math.PI / 2;
+      g.strokeStyle = 'rgba(18,24,18,.72)'; g.lineWidth = 2;
+      g.beginPath(); g.moveTo(hubX, hubY); g.lineTo(hubX + Math.cos(a) * 27, hubY + Math.sin(a) * 2.2); g.stroke();
+    }
+    // ---------- ملخ دم ----------
+    const ts = 3 + Math.abs(Math.sin(t * 40)) * 11;
+    g.fillStyle = 'rgba(222,236,246,.6)'; g.fillRect(93, -16 - ts, 2, ts * 2);
+    g.fillStyle = 'rgba(255,255,255,.8)'; g.fillRect(93, -16 - ts, 1, ts * 2);
     g.restore();
   }
 }
+// نام قدیمی برای سازگاری
+const Boss = Terrorcopter;

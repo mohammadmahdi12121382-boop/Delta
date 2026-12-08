@@ -67,5 +67,5 @@ function buildLevel2() {
     else if (r < 0.3) decor.push({ kind: 'spore', x, y, v: Math.floor(r * 90) % 3 });
   }
   return { world, things, decor, theme: 'hive', bossGate: 166 * D.TILE, arena: [162 * D.TILE, 226 * D.TILE], rescueX: 196,
-    bossMsg: 'هشدار: کرم غول‌پیکر!', name: 'مرحلهٔ ۲ — کندوی بیگانه' };
+    bossMsg: 'هشدار: اسیدکرالر!', name: 'مرحلهٔ ۲ — کندوی بیگانه' };
 }
